@@ -65,3 +65,5 @@ No model calls before the 7:30 PM routine. Refusal screen recording: tonight, li
 - 5:24 PM ET: library tests (6 unit, 3 build, 1 e2e) + scripts/prove-reuse.mjs + docs/REUSE-PROOF.md (live hashes match). Full suite 93/93.
 - 5:27 PM ET: scripts/abuse-demo.mjs + `npm run demo:abuse` (11/11 ok) + library test that runs it; docs/ABUSE-DEMO.md, HOLD-CAPABILITY.md, ADOPTING.md; README, CONFORMANCE, TEST-REPORT updated. Full suite 94/94 (75 unit, 19 e2e).
   Outside repo: devpost-writeup.md, youtube-meta.md, video-final/NARRATION-SCRIPT.md (v2, hook "an agent that can ask, but never book"; v1 kept in video-work/).
+- 5:29 PM ET: deployed 33d819f to all three: shop 91ab36ef, desk f5b3ed8c, library b327dcb9. prove-reuse --live matches the committed proof; shop hold-config.json is no-cache; live POST {book:true} gives 422 refusedBooking; headless load of all three: 0 errors, 0 model calls. Live test holds untouched.
+  Still needs the live model tonight (after 7 PM ET): 10+ live runs with pass counts, and the unedited refusal-opener recording. Then the v2 video cut (render lock) and own-voice narration.
