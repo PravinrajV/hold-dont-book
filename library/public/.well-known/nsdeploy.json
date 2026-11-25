@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "alder_bend_tool_library",
+      "front_man": "front_desk",
+      "aliases": [
+        "alder_bend_tool_library",
+        "front_desk"
+      ],
+      "url": "alder_bend_tool_library"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

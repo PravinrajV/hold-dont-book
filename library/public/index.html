@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alder Bend Tool Library · Ask for a hold</title>
+  <meta name="description" content="A demo neighborhood tool library on the open agentic web. People and AI agents can ask to hold a workshop tool for a time. The coordinator approves or declines. This site never books.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assistant.css">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <div class="demo-banner" role="note">
+    <strong>Demo library.</strong> The Alder Bend Tool Library and the town are made up. Hold requests you send here are real records in a demo database, and the owner inbox is real, but there's no table saw waiting for you.
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Alder Bend Tool Library, home">
+      <img src="favicon.svg" alt="" width="36" height="36">
+      <span>Alder Bend <em>Tool Library</em></span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#repairs">Tools</a>
+      <a href="#hold">Ask for a hold</a>
+      <a href="#lookup">Check a hold</a>
+      <a href="#assistant">Ask the desk</a>
+      <a href="#owner">Owner inbox</a>
+    </nav>
+  </header>
+
+  <main id="shop-app">
+    <section class="hero" id="top">
+      <div class="hero-text">
+        <p class="eyebrow">Alder Bend · shared tools, volunteer stewards</p>
+        <h1>We'll hold the tool.<br>We won't book it for you.</h1>
+        <p class="lede">Pick a tool and a time. Our coordinator sees your request in the owner inbox and says yes or no to that exact time and fee. Nothing gets booked from this site, not by you and not by any AI assistant that visits.</p>
+        <div class="hero-actions">
+          <a class="button" href="#hold">Ask for a hold</a>
+          <a class="button ghost" href="#assistant">Ask the front desk</a>
+        </div>
+      </div>
+      <ol class="hold-flow" aria-label="How a hold works">
+        <li><span class="dot requested"></span><strong>You ask</strong><span>One tool, one time, the fee you see.</span></li>
+        <li><span class="dot owner"></span><strong>The coordinator decides</strong><span>Approve that exact slot, fee and hold time, or decline.</span></li>
+        <li><span class="dot approved"></span><strong>Held, not booked</strong><span>Check in at the front table before the hold runs out.</span></li>
+      </ol>
+    </section>
+
+    <section id="repairs" class="band">
+      <div class="section-head">
+        <h2>Workshop tools and fees</h2>
+        <p>Fees cover blades, bits and filament. Each tool is separate, so two people can hold two tools at the same time.</p>
+      </div>
+      <div id="service-list" class="service-grid"></div>
+    </section>
+
+    <section class="band two-col" id="visit">
+      <div>
+        <h2>Hours</h2>
+        <table class="hours" id="hours-table">
+          <tbody>
+            <tr><th scope="row">Wednesday and Thursday</th><td>4:00 PM to 8:00 PM</td></tr>
+            <tr><th scope="row">Saturday</th><td>10:00 AM to 4:00 PM</td></tr>
+            <tr><th scope="row">Sunday</th><td>12:00 PM to 4:00 PM</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">Closed Thanksgiving, Christmas Eve, Sunday Dec 27 and New Year's Eve. All times are library time (US Eastern).</p>
+      </div>
+      <div>
+        <h2>Visit</h2>
+        <p>3 Kiln Street, Alder Bend <span class="muted">(fictional)</span><br>Free for Alder Bend residents. Bring a photo ID to your first session.</p>
+        <p>Drop in during open hours for hand tools. Machines need a held time because a volunteer steward stays with you. No overnight loans, delivery or sales.</p>
+      </div>
+    </section>
+
+    <section id="hold" class="band hold-band" aria-labelledby="hold-heading">
+      <div class="section-head">
+        <h2 id="hold-heading">Ask for a hold</h2>
+        <p id="today-line" class="muted"></p>
+      </div>
+      <form id="hold-form" class="panel hold-form" novalidate>
+        <p id="err-request" class="field-error" role="alert" hidden tabindex="-1"></p>
+        <div class="field">
+          <label for="hold-service">Tool</label>
+          <select id="hold-service" name="serviceId"></select>
+        </div>
+        <fieldset class="field">
+          <legend>Day</legend>
+          <div id="hold-days" class="day-row"></div>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Start time</legend>
+          <div id="hold-times" class="time-row"></div>
+          <p id="err-slotStart" class="field-error" hidden></p>
+        </fieldset>
+        <div class="field-row">
+          <div class="field">
+            <label for="hold-name">Your name</label>
+            <input id="hold-name" name="name" autocomplete="name" maxlength="80" aria-describedby="err-name">
+            <p id="err-name" class="field-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="hold-contact">Phone or email</label>
+            <input id="hold-contact" name="contact" autocomplete="email" maxlength="120" aria-describedby="err-contact">
+            <p id="err-contact" class="field-error" hidden></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="hold-note">What you're making <span class="muted">(optional)</span></label>
+          <input id="hold-note" name="note" maxlength="300" aria-describedby="err-note">
+          <p id="err-note" class="field-error" hidden></p>
+        </div>
+        <p id="hold-summary" class="summary" aria-live="polite"></p>
+        <p id="err-expectedPriceCents" class="field-error" hidden></p>
+        <div class="actions">
+          <button type="submit">Send hold request</button>
+          <span class="muted" id="hold-status-line">You confirm before anything is sent.</span>
+        </div>
+      </form>
+      <div id="hold-receipt" class="receipt" hidden aria-live="polite"></div>
+      <div id="hold-unknown" class="panel unknown" hidden role="alert">
+        <h3>We couldn't confirm your request</h3>
+        <p>We sent <span id="unknown-what"></span>, but the library's server never answered. It may or may not have arrived. Please don't send it again.</p>
+        <button type="button" id="unknown-check">Check whether it arrived</button>
+        <p id="unknown-result" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="lookup" class="band two-col">
+      <div>
+        <h2>Check a hold</h2>
+        <p>Every request gets a code like TL-7KQ2MX. The status page shows no names or contact details.</p>
+        <form id="lookup-form" class="inline-form">
+          <label for="lookup-code" class="sr-only">Hold code</label>
+          <input id="lookup-code" name="code" placeholder="TL-" maxlength="9" autocomplete="off" spellcheck="false">
+          <button type="submit">Check</button>
+        </form>
+        <div id="lookup-result" aria-live="polite"></div>
+      </div>
+      <div>
+        <h2>How holds work</h2>
+        <ul class="rules">
+          <li><strong>Requested.</strong> The coordinator answers within 24 hours, and at least an hour before the slot.</li>
+          <li><strong>Approved.</strong> That one tool is kept for that exact time and fee until the hold-until time. Check in before then.</li>
+          <li><strong>Declined.</strong> Nothing is held. You'll see the reason if the coordinator gave one.</li>
+          <li><strong>Expired.</strong> Nobody answered in time, or the hold ran out. Nothing is held.</li>
+        </ul>
+        <p class="muted">There's no "booked" status. Requests need 3 hours' notice and can be up to 14 days ahead. One open request per tool per person. A pending request doesn't block a time; only an approved hold does, and only for that tool.</p>
+      </div>
+    </section>
+
+    <section id="assistant" class="assistant band" aria-labelledby="assistant-heading">
+      <div class="section-head">
+        <h2 id="assistant-heading">Ask the front desk</h2>
+        <p>Two agents run right here in your browser: a front desk for tools, fees and times, and a holds desk for status and the owner inbox. They read the same live library data this page shows, and they ask before anything is sent.</p>
+      </div>
+      <p class="assistant-note">This library pays for a small free allowance of model calls, so you can chat without a key. Your messages and this page's data go to that model. If you add your own key in AI model settings, it stays in this browser and goes only to the provider you pick. You confirm every hold request or decision before it's sent.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+
+    <section id="owner" class="band owner-band" aria-labelledby="owner-heading">
+      <div class="section-head">
+        <h2 id="owner-heading">Owner inbox</h2>
+        <p>Only the coordinator, signed in to the owner inbox, can approve or decline. Signed in, the front desk above can help with that too, and it still asks before recording a decision.</p>
+      </div>
+      <form id="owner-signin" class="panel inline-form" novalidate>
+        <label for="owner-passcode">Owner passcode</label>
+        <input id="owner-passcode" name="passcode" type="password" autocomplete="current-password" maxlength="80" aria-describedby="err-passcode">
+        <button type="submit">Sign in</button>
+        <p id="err-passcode" class="field-error" role="alert" hidden></p>
+      </form>
+      <div id="owner-inbox" hidden>
+        <div class="owner-bar">
+          <strong id="owner-count"></strong>
+          <span>
+            <button type="button" class="secondary" id="owner-refresh">Refresh</button>
+            <button type="button" class="secondary" id="owner-signout">Sign out</button>
+          </span>
+        </div>
+        <div id="owner-waiting" class="owner-list"></div>
+        <h3>Recent decisions</h3>
+        <ul id="owner-recent" class="recent"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>An open agentic website: <a href="agent-manifest.json">agent-manifest.json</a> · <a href="alder_bend_tool_library.network.json">alder_bend_tool_library.network.json</a> · <a href="links.json">links.json</a> · <a href="alder_bend_tool_library.hocon">HOCON source</a> · <a href="hold-config.json">hold-config.json</a>. It runs the same hold code as <a href="https://cobble-chain-holds.pages.dev/">Cobble &amp; Chain Bike Repair</a>, with its own settings.</p>
+    <p class="muted">Built by Pravinraj Vincent for the Open Agentic Web Challenge. Open source under the Apache License 2.0.</p>
+  </footer>
+</body>
+</html>

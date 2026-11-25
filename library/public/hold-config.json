@@ -1,0 +1,142 @@
+{
+  "$comment": "Alder Bend Tool Library's settings for the shared hold capability in holds/. Fictional demo library. Checked against holds/hold-config.schema.json.",
+  "configVersion": 1,
+  "business": {
+    "name": "Alder Bend Tool Library",
+    "shortName": "Alder Bend Tool Library",
+    "demoTag": "Demo library. Not a real place.",
+    "facts": {
+      "library": "Alder Bend Tool Library (a fictional demo, run by volunteers)",
+      "town": "Alder Bend (fictional)",
+      "address": "3 Kiln Street, Alder Bend (fictional)",
+      "membership": "Free for Alder Bend residents. Bring a photo ID to your first session.",
+      "dropIn": "Drop in during open hours to borrow hand tools. Machines need a held time because a volunteer steward stays with you.",
+      "notOffered": "Overnight loans, delivery, selling tools, payments online, and bookings. This site only takes hold requests for time on a machine."
+    }
+  },
+  "timeZone": "America/New_York",
+  "timeZoneLabel": "Library time (US Eastern)",
+  "localTimeName": "library time",
+  "capacity": "per_item",
+  "codePrefix": "TL",
+  "storagePrefix": "alder-bend-tools",
+  "items": [
+    {
+      "id": "table_saw",
+      "name": "Table saw session",
+      "minutes": 60,
+      "priceCents": 1000,
+      "blurb": "Rip and cross-cut stock up to 2 inches thick. A trained steward stays with you the whole hour."
+    },
+    {
+      "id": "drill_press",
+      "name": "Drill press session",
+      "minutes": 60,
+      "priceCents": 500,
+      "blurb": "Clean, square holes in wood, metal or plastic. Bits and clamps are on the rack."
+    },
+    {
+      "id": "sewing_machine",
+      "name": "Heavy-duty sewing machine",
+      "minutes": 120,
+      "priceCents": 500,
+      "blurb": "Canvas, denim and light upholstery. Thread and needles are here; bring your fabric."
+    },
+    {
+      "id": "printer_3d",
+      "name": "3D printer slot",
+      "minutes": 120,
+      "priceCents": 800,
+      "blurb": "Prints that finish in two hours or less. PLA filament included."
+    },
+    {
+      "id": "pressure_washer",
+      "name": "Pressure washer, same-day loan",
+      "minutes": 180,
+      "priceCents": 800,
+      "blurb": "Take it home for three hours: hose, wand and two nozzles. Bring it back before close."
+    }
+  ],
+  "defaultItem": "table_saw",
+  "hours": [
+    {
+      "open": "12:00",
+      "close": "16:00"
+    },
+    null,
+    null,
+    {
+      "open": "16:00",
+      "close": "20:00"
+    },
+    {
+      "open": "16:00",
+      "close": "20:00"
+    },
+    null,
+    {
+      "open": "10:00",
+      "close": "16:00"
+    }
+  ],
+  "closedDates": {
+    "2026-11-26": "Thanksgiving",
+    "2026-12-24": "Christmas Eve",
+    "2026-12-27": "Holiday break",
+    "2026-12-31": "New Year's Eve"
+  },
+  "rules": {
+    "slotMinutes": 60,
+    "leadMinutes": 180,
+    "windowDays": 14,
+    "respondHours": 24,
+    "respondBeforeSlotMinutes": 60,
+    "maxHoldHours": 72,
+    "minHoldMinutes": 30,
+    "suggestHoldHours": 48
+  },
+  "limits": {
+    "holdsPerIpHour": 6,
+    "holdsPerDay": 200,
+    "ownerTriesPerIp15Min": 10,
+    "personalDataDays": 7,
+    "activeHoldsPerPersonPerItem": 1
+  },
+  "words": {
+    "itemLabel": "Tool",
+    "itemNoun": "tool",
+    "itemsNoun": "tools",
+    "durationNote": "minutes with the tool",
+    "server": "the library's server",
+    "owner": "the library's coordinator",
+    "noteLabel": "What you're making",
+    "noteDescription": "Optional note for the steward, such as what the visitor is making.",
+    "approvedStatus": "The coordinator approved it. The tool is held for you until {until}. Check in at the front table before then to start your session. This site doesn't book.",
+    "approvedRule": "An approved hold keeps that one tool for that exact time and fee until its hold-until time. Check in at the front table before then to start.",
+    "approveSentence": "This tool is kept for this exact time and fee until the hold-until time. It still isn't a booking.",
+    "decideSentence": "This answers the visitor's request. An approval keeps this tool for this exact time and fee until the hold-until time. It still isn't a booking.",
+    "greeting": "Hi, I'm the library's front desk. I can tell you which tools we have, their fees and open times, ask the coordinator to hold a tool for you, and check a hold. I can't book anything: the coordinator says yes or no.",
+    "dayFull": "The demo library has taken all the requests it can today. Try again tomorrow."
+  },
+  "partnerOrigins": [],
+  "deploy": {
+    "network": "alder_bend_tool_library",
+    "frontMan": "front_desk",
+    "brand": "Alder Bend Tool Library Assistant",
+    "description": "Ask about the library's workshop tools, fees and open times, request a hold the coordinator approves, and check a hold. This site never books.",
+    "tags": [
+      "agentified-website",
+      "hold-requests",
+      "demo-business"
+    ],
+    "theme": "#23476b",
+    "origins": {
+      "prod": "https://alder-bend-tool-library.pages.dev",
+      "local": "http://127.0.0.1:8792"
+    },
+    "partners": {
+      "prod": [],
+      "local": []
+    }
+  }
+}

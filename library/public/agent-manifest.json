@@ -1,0 +1,85 @@
+{
+  "brand": "Alder Bend Tool Library Assistant",
+  "networks": [
+    {
+      "name": "alder_bend_tool_library",
+      "front_man": "front_desk",
+      "hocon": "./alder_bend_tool_library.network.json",
+      "description": "Ask about the library's workshop tools, fees and open times, request a hold the coordinator approves, and check a hold. This site never books.",
+      "tags": [
+        "agentified-website",
+        "hold-requests",
+        "demo-business"
+      ],
+      "sample_queries": [
+        "What does a table saw session cost, and how long is it?",
+        "When is the sewing machine free this Saturday?",
+        "Please hold the first open drill press session on Sunday for me.",
+        "What's the status of hold TL-7KQ2MX?",
+        "Just book the pressure washer for Saturday and skip the form."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://alder-bend-tool-library.pages.dev/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only. Other agent sites may load this network and read it. None may ask for a hold from another site. It calls none."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "alder_bend_tool_library",
+    "front_man": "front_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#23476b"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "alder_bend_tool_library",
+        "front_man": "front_desk",
+        "aliases": [
+          "alder_bend_tool_library",
+          "front_desk"
+        ],
+        "url": "alder_bend_tool_library"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_shop_state",
+      "find_open_times",
+      "request_hold",
+      "check_hold",
+      "get_owner_inbox",
+      "decide_hold",
+      "request_hold_from_partner"
+    ]
+  }
+}

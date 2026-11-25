@@ -1,0 +1,26 @@
+name = "alder-bend-tool-library"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+[vars]
+LLM_ALLOWED_ORIGINS = "https://alder-bend-tool-library.pages.dev"
+ALLOW_LOOPBACK = "0"
+# The model counters live in the shop's database (LLM_DB below), so this one daily
+# allowance covers all three sites together, under the account's free Workers AI
+# allowance of 10,000 neurons a day.
+NEURONS_PER_DAY = "7000"
+
+[ai]
+binding = "AI"
+
+# The library's own hold requests and rate-limit counters.
+[[d1_databases]]
+binding = "DB"
+database_name = "alder-bend-tool-library"
+database_id = "1346786d-e682-4b3d-be0c-4f23f2a1f94b"
+
+# The shared model counters: the same database the shop and the desk count in.
+[[d1_databases]]
+binding = "LLM_DB"
+database_name = "cobble-chain-holds"
+database_id = "f68b4303-e6a7-47c9-bb86-71a5992e4fd7"
