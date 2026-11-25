@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TestD1 } from "./helpers/d1.mjs";
-import { handleLlm, toOpenAiStream, LLM_LIMITS, DEFAULT_MODEL } from "../shop/server/llm.js";
+import { handleLlm, toOpenAiStream, LLM_LIMITS, DEFAULT_MODEL, stripComponentTags, neuronsFor } from "../shop/server/llm.js";
 
 const SHOP = "https://cobble-chain-holds.pages.dev";
 const DESK = "https://alder-bend-desk.pages.dev";
@@ -163,4 +163,33 @@ test("content parts and null content are flattened to strings for Workers AI", a
   assert.equal(sent[1].content, "");
   assert.equal(sent[1].tool_calls[0].id, "c1");
   assert.equal(sent[2].tool_call_id, "c1");
+});
+
+test("inline component tags the model copies from render_cruse ids are removed from replies", async () => {
+  // Regression: gpt-oss-120b wrote "<cruse-1-1/>" above a time picker, and the chat showed it as text.
+  assert.equal(stripComponentTags("Please pick a morning slot.\n\n<cruse-1-1/>"), "Please pick a morning slot.");
+  assert.equal(stripComponentTags("Pick one: <cruse-2-1 /> or type a time."), "Pick one:  or type a time.");
+  assert.equal(stripComponentTags('<cruse id="cruse-1-1"></cruse>Done.'), "Done.");
+  assert.equal(stripComponentTags("A <b>bold</b> cruiser, 3 < 5, code CC-7KQ2MX."), "A <b>bold</b> cruiser, 3 < 5, code CC-7KQ2MX.");
+  assert.equal(stripComponentTags(null), null);
+  for (const result of [
+    { response: "Please pick a time below.\n\n<cruse-1-1/>", usage: { neurons: 3 } },
+    { choices: [{ message: { role: "assistant", content: "<cruse-1-1/>\nPlease pick a time below." } }], usage: { neurons: 3 } },
+  ]) {
+    const r = await post(env(spyAi(result)), { messages: msgs, stream: true });
+    const out = chunks(await r.text()).map((c) => c.choices[0].delta.content || "").join("");
+    assert.equal(out, "Please pick a time below.");
+  }
+});
+
+test("neurons count the larger of the reported figure and the token price", async () => {
+  assert.equal(neuronsFor({ usage: { neurons: 40 } }, "x"), 40);
+  // 3,000 input and 400 output tokens at gpt-oss-120b's price: 95.5 + 27.3, rounded up.
+  assert.equal(neuronsFor({ usage: { prompt_tokens: 3000, completion_tokens: 400 } }, "x"), 123);
+  assert.equal(neuronsFor({ usage: { neurons: 10, prompt_tokens: 3000, completion_tokens: 400 } }, "x"), 123);
+  assert.ok(neuronsFor({}, "y".repeat(10000)) >= 300, "no usage at all falls back to the character estimate");
+  const e = env(spyAi({ response: "ok", usage: { prompt_tokens: 3000, completion_tokens: 400 } }));
+  await (await post(e, { messages: msgs })).text();
+  const row = await e.DB.prepare("SELECT value FROM counters WHERE key = ?1").bind("llm:neurons:2026-12-01").first();
+  assert.equal(row.value, 123);
 });

@@ -120,6 +120,38 @@ function walk(dir, out = []) {
   return out;
 }
 
+// The published instructions, with the network's replacement strings filled in.
+function instructionsOf(dir, network, agent) {
+  const n = json(`${dir}/public/${network}.network.json`);
+  const subs = n.commondefs?.replacement_strings || {};
+  let text = n.tools.find((t) => t.name === agent).instructions;
+  for (let i = 0; i < 3; i++) text = text.replace(/\{(\w+)\}/g, (all, k) => (k in subs ? subs[k] : all));
+  return text;
+}
+
+test("instructions: front agents never write widget ids into replies", () => {
+  // Regression for the stray "<cruse-1-1/>" above a time picker.
+  for (const site of SITES) {
+    const text = instructionsOf(site.dir, site.network, site.front);
+    assert.match(text, /never put a component id, or any tag made from one, in your reply text/, site.dir);
+    assert.doesNotMatch(text, /Give each component a stable id/, site.dir);
+    assert.match(text, /Don't use a widget to ask for something the visitor already told you/, site.dir);
+  }
+});
+
+test("instructions: a clear hold request goes straight to the hold, from the shop and from the desk", () => {
+  const shop = instructionsOf("shop", "cobble_chain_holds", "front_desk");
+  assert.match(shop, /A clear hold request goes straight to the hold, with no questions first/);
+  assert.match(shop, /call website_find_open_times and then website_request_hold in the same turn/);
+  assert.match(shop, /use the earliest open time that fits and don't ask them to pick one/);
+  assert.match(shop, /Don't request a different time on your own/);
+  assert.match(shop, /use website_request_hold_from_partner, whose window asks for them/);
+  const desk = instructionsOf("desk", "alder_bend_desk", "neighbor_desk");
+  assert.match(desk, /ask once, with the whole request in one message/);
+  assert.match(desk, /Don't check the times in a first call and hold in a second/);
+  assert.doesNotMatch(desk, /the exact service and time the visitor chose/);
+});
+
 test("hygiene: no secrets and no em dashes in our own text", () => {
   const files = walk(ROOT).filter((f) => /\.(js|mjs|json|html|css|hocon|md|toml|sql|txt)$/.test(f));
   const ours = files.filter((f) => !f.includes(`${path.sep}runtime${path.sep}`) && !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith("package-lock.json"));

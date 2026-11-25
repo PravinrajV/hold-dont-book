@@ -31,7 +31,7 @@ Agents that book for people will over-commit small shops. A one-bench repair sho
 | `desk/public/` | Alder Bend Neighbor Desk, a second site on another origin with a one-agent network whose only partner is the shop's network. |
 | `scripts/configure.mjs` | Writes local or production URLs into the manifests, hocon and headers, then runs the official build. |
 | `scripts/dev-server.mjs` | Local stand-in for Pages (static files, `_headers`, `/api`, `/llm`) on SQLite. |
-| `tests/` | 69 tests: rules, API, router, page model, build and conformance checks, and 16 end-to-end runs in Chrome. |
+| `tests/` | 74 tests: rules, API, router, page model, build and conformance checks, and 17 end-to-end runs in Chrome. |
 | `vendor/agentify-website/` | The official skill (build script and runtime) this repo builds with. |
 
 ## Hold rules
@@ -56,7 +56,7 @@ Needs Node 22 or later (for `node:sqlite`) and Google Chrome for the end-to-end 
 ```sh
 npm install
 npm run configure:local      # local URLs, loopback routers allowed
-npm test                     # all 69 tests (npm run test:unit for the 53 without a browser)
+npm test                     # all 74 tests (npm run test:unit for the 57 without a browser)
 npm run dev:shop             # shop on http://127.0.0.1:8788
 npm run dev:desk             # desk on http://localhost:8789
 npm run configure:prod       # put production URLs back before deploying
@@ -78,3 +78,4 @@ npm run configure:prod
 
 - `docs/CONFORMANCE.md`: how each part of the spec is met, with where to see it.
 - `docs/TEST-REPORT.md`: what the tests cover and the latest results.
+- `docs/RUNTIME-NOTES.md`: runtime behaviors we found (widget ids copied into replies, one call per peer) and how we handle them.

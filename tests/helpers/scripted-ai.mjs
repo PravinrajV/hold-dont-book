@@ -36,7 +36,8 @@ export function scriptedAi(log = []) {
       const calls = after.flatMap((m) => m.tool_calls || []).map((c) => c.function.name);
       const results = after.filter((m) => m.role === "tool").map((m) => textOf(m.content));
       const steps = parseSteps(userText);
-      const done = () => ({ choices: [{ message: { role: "assistant", content: `DONE ${results.join(" || ")}` } }], usage: { neurons: 1 } });
+      const say = String(userText).split(";;").map((part) => part.trim()).find((part) => part.startsWith("SAY "));
+      const done = () => ({ choices: [{ message: { role: "assistant", content: say && explicitTop(tools, steps) ? say.slice(4) : `DONE ${results.join(" || ")}` } }], usage: { neurons: 1 } });
       // Explicit mode: this agent has the first step's tool, so it runs the steps in order.
       // Otherwise it hands the whole message to its delegate once.
       const explicit = steps.length > 0 && tools.includes(steps[0].name);
@@ -52,6 +53,11 @@ export function scriptedAi(log = []) {
       return done();
     },
   };
+}
+
+// SAY applies to the agent that ran the explicit steps, so a delegate's answer stays DONE.
+function explicitTop(tools, steps) {
+  return steps.length > 0 && tools.includes(steps[0].name);
 }
 
 function toolCall(name, args, n) {

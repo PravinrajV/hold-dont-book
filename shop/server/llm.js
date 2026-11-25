@@ -133,7 +133,8 @@ export async function handleLlm(request, env, now = new Date()) {
     console.error("workers ai error", error);
     return text("The free assistant router couldn't reach its model just now. Try again in a minute, or add your own key in AI model settings.", 502, origin, env);
   }
-  const neurons = Math.ceil(Number(result?.usage?.neurons) || estimateNeurons(raw, result));
+  result = withoutComponentTags(result);
+  const neurons = neuronsFor(result, raw);
   await env.DB.prepare(
     `INSERT INTO counters (key, value, expires_at) VALUES (?1, ?2, ?3)
      ON CONFLICT(key) DO UPDATE SET value = counters.value + ?2`,
@@ -163,4 +164,48 @@ export function plainMessage(message) {
 /** A cautious estimate when the binding reports no usage: about 30 neurons per 1,000 characters. */
 function estimateNeurons(raw, result) {
   return Math.ceil(((raw.length + JSON.stringify(result || {}).length) / 1000) * 30);
+}
+
+// Workers AI's published price for gpt-oss-120b, in neurons per token
+// ($0.35 and $0.75 per million tokens at $0.011 per 1,000 neurons).
+const NEURONS_PER_INPUT_TOKEN = 31818 / 1e6;
+const NEURONS_PER_OUTPUT_TOKEN = 68182 / 1e6;
+
+/**
+ * Neurons to count against the daily allowance for one call. Takes the largest of the
+ * binding's own neuron figure, the token price and the character estimate, so the cap
+ * never runs behind what the account is billed.
+ */
+export function neuronsFor(result, raw) {
+  const usage = result?.usage || {};
+  const reported = Number(usage.neurons) || 0;
+  const tokens = (Number(usage.prompt_tokens) || 0) * NEURONS_PER_INPUT_TOKEN + (Number(usage.completion_tokens) || 0) * NEURONS_PER_OUTPUT_TOKEN;
+  const estimate = reported || tokens ? 0 : estimateNeurons(raw, result);
+  return Math.max(1, Math.ceil(Math.max(reported, tokens, estimate)));
+}
+
+// The runtime tells the model the ids of the widgets it attached (render_cruse returns
+// componentIds such as "cruse-1-1"). Some models then write the id into their reply as an
+// inline tag, "<cruse-1-1/>", which the chat shows as literal text. The widget already
+// renders on its own, so drop any tag named after a component before the reply goes out.
+const COMPONENT_TAG = /<\/?\s*cruse[\w.-]*(?:\s[^<>]*)?\/?>/gi;
+
+/** Remove inline component tags from reply text; keeps everything else as is. */
+export function stripComponentTags(content) {
+  if (typeof content !== "string" || !/<\/?\s*cruse/i.test(content)) return content;
+  return content.replace(COMPONENT_TAG, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** The same result with component tags removed from its reply text, in either shape. */
+export function withoutComponentTags(result) {
+  if (!result || typeof result !== "object") return result;
+  if (Array.isArray(result.choices)) {
+    return { ...result, choices: result.choices.map((choice) => (choice?.message && typeof choice.message.content === "string"
+      ? { ...choice, message: { ...choice.message, content: stripComponentTags(choice.message.content) } }
+      : choice)) };
+  }
+  if (typeof result.response === "string") {
+    return { ...result, response: stripComponentTags(result.response) };
+  }
+  return result;
 }

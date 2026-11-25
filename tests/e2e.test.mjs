@@ -153,6 +153,21 @@ test("assistant: a read tool answers from live shop state", async () => {
   await context.close();
 });
 
+test("assistant: a time picker shows as a widget, and its id never shows as text", async () => {
+  // Regression: the model copied render_cruse's componentIds into its reply as "<cruse-1-1/>".
+  const { context, page } = await openPage(`http://127.0.0.1:${SHOP_PORT}/`);
+  const picker = { version: 1, components: [{ kind: "choice", title: "Pick a time", options: [{ title: "10:00 AM", value: "10:00" }, { title: "10:30 AM", value: "10:30" }] }] };
+  await send(page, `CALL render_cruse ${JSON.stringify({ presentation: picker })} ;; SAY Please pick a morning time below.\n\n<cruse-1-1/>`);
+  const answer = await waitTurn(page);
+  assert.match(answer, /Please pick a morning time below\./);
+  await page.waitForSelector("#ns-msgs .ns-presentation", { timeout: 10000 });
+  // Everything the assistant side shows: bot messages and widgets, not the visitor's own text.
+  const chat = await page.evaluate(() => [...document.querySelectorAll("#ns-msgs .ns-msg.bot, #ns-msgs .ns-presentation")].map((el) => el.textContent).join("\n"));
+  assert.match(chat, /10:30 AM/, "the widget rendered");
+  assert.doesNotMatch(chat, /<\/?cruse|cruse-1-1/, "no component id in the visible chat");
+  await context.close();
+});
+
 test("assistant: request_hold opens the site's confirmation, and confirming stores it", async () => {
   const { context, page } = await openPage(`http://127.0.0.1:${SHOP_PORT}/`);
   const slot = freshSlot("basic_tune");
