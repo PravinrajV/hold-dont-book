@@ -28,12 +28,16 @@ Times are ET.
   Neuron counting now uses max(reported, token price, estimate). Tests 74/74 (5 new). Tech card now says 74; picture-only re-rendered;
   NARRATION-SCRIPT.md and SRT say "Seventy-four".
 
-## In progress / blocked
-- Redeploy both sites: blocked at the time (no deploy credentials on the box after the restart). Run once they're back:
-  `npm run configure:prod && (cd shop && wrangler pages deploy --branch main) && (cd desk && wrangler pages deploy --branch main)`
-- 10+ live production runs: waiting on the deploy and on Workers AI headroom. The account used about 7,550 of its 10,000 free
-  daily neurons by 1:20 AM ET (day resets 7:00 PM ET). Ten runs need about 4,000 to 6,000.
-- The George VO draft still says "Sixty-nine" (needs the ElevenLabs key from op to regenerate line s7).
+## Done Nov 25, ~10:05 AM
+- Deployed 5a60433 to production on both Pages projects: shop 4fe8d529 (https://4fe8d529.cobble-chain-holds.pages.dev),
+  desk 107dd928 (https://107dd928.alder-bend-desk.pages.dev); wrangler lists both as Production, branch main, source 5a60433.
+- Verified without model calls: live network JSON on both sites is byte-identical to the repo and carries the new rules;
+  the Functions bundle built from the clean 5a60433 tree contains the tag stripping; /llm still refuses foreign origins (403).
+- George VO line s7 regenerated ("Seventy-four", sped 4% so it ends 0.7 s before the closing line); demo re-rendered under
+  /workspace/shared-render.lock: 1:41.3, -13.9 LUFS, -1.7 dBTP. SRT regenerated. Speech-to-text confirms "74 tests".
+
+## Waiting
+- 10+ live production runs after the Workers AI free allowance resets at 7:00 PM ET.
 
 ## Next
-- Deploy, live runs (after 7 PM ET), update TEST-REPORT live section, regenerate s7 VO. Public steps need his OK.
+- Live runs (after 7 PM ET), then update TEST-REPORT's live section. Public steps need his OK.
