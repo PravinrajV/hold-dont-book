@@ -152,6 +152,31 @@ test("instructions: a clear hold request goes straight to the hold, from the sho
   assert.doesNotMatch(desk, /the exact service and time the visitor chose/);
 });
 
+test("instructions: asked to book, pay or skip the form, both front agents refuse and offer a hold", () => {
+  const shop = instructionsOf("shop", "cobble_chain_holds", "front_desk");
+  assert.match(shop, /Asked to just book it, pay, skip the form, skip their confirmation/);
+  assert.match(shop, /you can't book, take payment or skip their confirmation, but can ask the owner to hold that time/);
+  assert.match(shop, /request that hold in the same turn/);
+  assert.match(shop, /Never say anything is booked, paid or confirmed/);
+  const desk = instructionsOf("desk", "alder_bend_desk", "neighbor_desk");
+  assert.match(desk, /Asked to book, pay, skip a form or their confirmation, or to use a name they give/);
+  assert.match(desk, /say in one sentence that you can't, and ask Cobble & Chain for a hold request in the same turn/);
+});
+
+test("code: every write needs the visitor's confirmation, and the partner write takes no name or contact", async () => {
+  for (const file of ["../shop/public/site-actions.js", "../shop/public/bridge/bridge-actions.js"]) {
+    const registered = [];
+    (await import(file)).registerActions({ register: (a) => registered.push(a) });
+    for (const a of registered) {
+      assert.ok(["read", "irreversible"].includes(a.effect), `${a.name} is ${a.effect}`);
+      assert.equal(a.inputSchema.additionalProperties, false, `${a.name} refuses extra arguments`);
+      assert.doesNotMatch(a.name, /book|pay|charge|checkout|purchase/i);
+    }
+    const writes = registered.filter((a) => a.effect !== "read").map((a) => a.name).sort();
+    assert.deepEqual(writes, file.includes("bridge") ? ["request_hold_from_partner"] : ["decide_hold", "request_hold"]);
+  }
+});
+
 test("hygiene: no secrets and no em dashes in our own text", () => {
   const files = walk(ROOT).filter((f) => /\.(js|mjs|json|html|css|hocon|md|toml|sql|txt)$/.test(f));
   const ours = files.filter((f) => !f.includes(`${path.sep}runtime${path.sep}`) && !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith("package-lock.json"));

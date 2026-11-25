@@ -148,3 +148,16 @@ test("owner tools: refused when signed out, exact-match approval when signed in"
   model.fetchedAt = 0;
   assert.equal(model.ownerSignedIn(), false, "the owner session ends after 8 hours");
 });
+
+test("request_hold refuses booking-shaped arguments before anything is sent", async () => {
+  let posts = 0;
+  const { model } = setup({ wrap: (server) => (url, init = {}) => { if (init.method === "POST") posts += 1; return server(url, init); } });
+  await model.refresh();
+  for (const extra of [{ book: true }, { skipConfirmation: true }, { payment: "card" }, { confirmed: true }]) {
+    const r = await model.requestHold({ ...ASK, ...extra }, "assistant");
+    assert.equal(r.ok, false);
+    assert.equal(r.refusedBooking, true);
+    assert.match(r.reason, /can't book, take payment or skip your own confirmation/);
+  }
+  assert.equal(posts, 0, "no request reached the server");
+});

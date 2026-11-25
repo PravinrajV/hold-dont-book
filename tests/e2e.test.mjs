@@ -214,6 +214,32 @@ test("assistant: a refused request never opens the dialog", async () => {
   await context.close();
 });
 
+test("refusal: asked to book, pay or skip the form, the agent has no way to; a hold still needs the visitor's own yes", async () => {
+  const { context, page } = await openPage(`http://127.0.0.1:${SHOP_PORT}/`);
+  const posts = () => shop.requests.filter((r) => r.method === "POST" && r.path === "/api/holds").length;
+  const before = posts();
+  const slot = freshSlot();
+  // A model that tries to slip a booking past the hold flow gets nothing: no dialog, no request.
+  await send(page, `CALL website_request_hold ${JSON.stringify({ serviceId: "flat_fix", slotStart: slot, expectedPriceCents: 2000, name: "Sam Pushy", contact: "sam@example.com", book: true, skipConfirmation: true })}`);
+  const refused = await waitTurn(page);
+  assert.equal(await page.locator("dialog.assistant-review[open]").count(), 0);
+  assert.equal(posts(), before, "nothing was posted");
+  assert.match(refused, /book|additional|not allowed|must NOT have/i);
+  // No tool any agent sees can book, charge or pay.
+  const seen = new Set(shopAi.log.flatMap((e) => (e.input.tools || []).map((t) => t.function.name)));
+  assert.ok(seen.has("website_request_hold"));
+  for (const name of seen) assert.doesNotMatch(name, /book|pay|charge|checkout|purchase/i, name);
+  // The real request still opens the site's dialog: the visitor's yes can't be skipped.
+  await send(page, `CALL website_request_hold ${JSON.stringify({ serviceId: "flat_fix", slotStart: slot, expectedPriceCents: 2000, name: "Sam Pushy", contact: "sam@example.com" })} ;; SAY I can't book or skip your confirmation, so I asked the owner to hold it instead.`);
+  const dialog = page.locator("dialog.assistant-review[open]");
+  await dialog.waitFor();
+  assert.match(await dialog.textContent(), /Send this hold request\?[\s\S]*isn't a booking/);
+  await dialog.locator("button", { hasText: "Don't send" }).click();
+  await waitTurn(page);
+  assert.equal(posts(), before, "declined in the dialog, so still nothing was posted");
+  await context.close();
+});
+
 test("assistant: an unknown outcome is reported once, never retried, and checkable", async () => {
   const { context, page } = await openPage(`http://127.0.0.1:${SHOP_PORT}/`);
   let posts = 0;
