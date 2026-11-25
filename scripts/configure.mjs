@@ -114,10 +114,16 @@ export const SHOP_ORIGIN = ${JSON.stringify(env.shop)};
 export const SHOP_NETWORK_URL = ${JSON.stringify(`${env.shop}/${SHOP_NETWORK}`)};
 `);
 
+// A visitor may run their own model on this machine (Ollama, LM Studio), so both pages
+// allow loopback routers. Remote routers must be https.
+const LOCAL_ROUTERS = "http://localhost:* http://127.0.0.1:*";
+write("shop/public/_headers", readFileSync(new URL("shop/public/_headers", root), "utf8")
+  .replace(/connect-src 'self'[^;]*;/g, `connect-src 'self' https: ${LOCAL_ROUTERS};`));
+
 // The desk's page policy names the shop: it fetches the shop's agent files and frames its bridge.
 write("desk/public/_headers", readFileSync(new URL("desk/public/_headers", root), "utf8")
-  .replace(/connect-src [^;]*;/g, `connect-src 'self' https:${env.shop.startsWith("http:") ? ` ${env.shop}` : ""};`)
-  .replace(/frame-src [^;]*;/g, `frame-src 'self' ${env.shop};`));
+  .replace(/connect-src 'self'[^;]*;/g, `connect-src 'self' https: ${LOCAL_ROUTERS};`)
+  .replace(/frame-src 'self'[^;]*;/g, `frame-src 'self' ${env.shop};`));
 
 for (const [dir, name] of [["shop", SHOP_NETWORK], ["desk", DESK_NETWORK]]) {
   const toml = readFileSync(new URL(`${dir}/wrangler.toml`, root), "utf8")

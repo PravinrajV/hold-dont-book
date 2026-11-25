@@ -7,7 +7,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { startSite } from "../scripts/dev-server.mjs";
 import { scriptedAi } from "./helpers/scripted-ai.mjs";
@@ -43,6 +43,7 @@ before(async () => {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
     if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
     if (req.url.endsWith("/models")) return res.writeHead(200, { ...cors, "Content-Type": "application/json" }).end(JSON.stringify({ data: [{ id: "byok-test-model" }] }));
+    if (req.method !== "POST" || !req.url.endsWith("/chat/completions")) return res.writeHead(404, cors).end();
     const parsed = JSON.parse(body);
     const result = await byokAi.run(parsed.model, parsed);
     res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" }).end(toOpenAiStream(result, parsed.model));
@@ -99,6 +100,19 @@ async function lastBot(page) {
 async function waitTurn(page, timeout = 30000) {
   await page.waitForFunction(() => document.querySelector("[data-turn-active]")?.dataset.turnActive === "false", null, { timeout });
   return lastBot(page);
+}
+
+// Answer every consent card with Allow until the turn ends.
+async function allowUntilDone(page, timeout = 40000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const allow = page.locator(".ns-consent button:not([disabled])", { hasText: /^Allow$/ });
+    if (await allow.count()) await allow.first().click().catch(() => {});
+    const idle = await page.evaluate(() => document.querySelector("[data-turn-active]")?.dataset.turnActive === "false");
+    if (idle && !(await allow.count())) return lastBot(page);
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`turn did not finish: ${await page.textContent("#ns-msgs")}`);
 }
 
 async function holds() {
@@ -254,6 +268,13 @@ test("owner via assistant: decide_hold confirms with the exact slot and price", 
   await page.fill("#owner-passcode", shop.env.OWNER_PASSCODE);
   await page.click("#owner-signin button[type=submit]");
   await page.waitForSelector("#owner-inbox:not([hidden])");
+  const made = await fetch(`http://127.0.0.1:${SHOP_PORT}/api/holds`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${SHOP_PORT}` },
+    body: JSON.stringify({ requestId: `req-e2e-${Date.now()}-owner`, serviceId: "flat_fix", slotStart: freshSlot(), expectedPriceCents: 2000, name: "Oli Owner", contact: "oli@example.com", channel: "page" }),
+  });
+  assert.equal(made.status, 201);
+  await page.click("#owner-refresh");
   const target = (await holds()).find((h) => h.status === "requested");
   await send(page, `CALL website_get_owner_inbox {} ;; CALL website_decide_hold ${JSON.stringify({ code: target.code, decision: "decline", reason: "Closed for a family thing." })}`);
   const dialog = page.locator("dialog.assistant-review[open]");
@@ -352,8 +373,7 @@ test("two origins, site-funded: the peer runs on the desk's router, not the shop
 test("visible error: an over-budget request skips the second call to the same peer", async () => {
   const { context, page } = await openPage(`http://localhost:${DESK_PORT}/`);
   await send(page, 'CALL cobble_chain_holds {"request":"CALL website_get_shop_state {}"} ;; CALL cobble_chain_holds {"request":"CALL website_get_shop_state {}"}');
-  await page.locator(".ns-consent button", { hasText: /^Allow$/ }).first().click();
-  const answer = await waitTurn(page, 60000);
+  const answer = await allowUntilDone(page);
   assert.match(answer, /Skipped Cobble & Chain Bike Repair: that network was already consulted/);
   await context.close();
 });
@@ -388,7 +408,7 @@ test("visible error: an invalid peer network is reported, and nothing runs", asy
   await context.close();
 });
 
-test("visible error: a cycle back to the calling network is skipped", async () => {
+test("cycle: a hop back to the calling network is cut and shown in the trace", async () => {
   const deskUrl = `http://localhost:${DESK_PORT}/alder_bend_desk`;
   const realNet = await (await fetch(`http://127.0.0.1:${SHOP_PORT}/cobble_chain_holds.network.json`)).json();
   const realManifest = await (await fetch(`http://127.0.0.1:${SHOP_PORT}/agent-manifest.json`)).json();
@@ -402,14 +422,17 @@ test("visible error: a cycle back to the calling network is skipped", async () =
   };
   const { context, page } = await openPage(`http://localhost:${DESK_PORT}/`);
   await send(page, 'CALL alder_bend_desk {"request":"CALL website_get_desk_facts {}"}');
-  await page.locator(".ns-consent button", { hasText: /^Allow$/ }).first().click();
-  // A hop back to the desk would need its own card; allow anything it asks.
-  for (let i = 0; i < 3; i += 1) {
-    const more = page.locator(".ns-consent button:not([disabled])", { hasText: /^Allow$/ });
-    if (await more.count()) await more.first().click().catch(() => {});
-    await page.waitForTimeout(500);
-  }
-  const answer = await waitTurn(page, 30000);
-  assert.match(answer, /Skipped .*already in this request's call chain|COMPOSITION_CYCLE|cycle/i);
+  const answer = await allowUntilDone(page);
+  // The runtime cuts the cycle before any call: the shop's front desk is never offered
+  // the desk's network, and the developer trace names the skip.
+  const shopFront = deskAi.log.filter((c) => (c.input.tools || []).some((t) => t.function.name === "holds_desk"));
+  assert.ok(shopFront.length > 0, "the shop's network ran");
+  assert.ok(shopFront.every((c) => !c.input.tools.some((t) => t.function.name === "alder_bend_desk")), "no tool leads back to the desk");
+  assert.match(answer, /^DONE/);
+  await page.evaluate(() => { document.querySelector(".ns-settings").open = true; document.querySelectorAll(".ns-settings details").forEach((d) => { d.open = true; }); });
+  const [download] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => document.querySelector("#ns-export").click())]);
+  const trace = readFileSync(await download.path(), "utf8");
+  assert.match(trace, /composition_skip/);
+  assert.match(trace, /already visited in this request/);
   await context.close();
 });
