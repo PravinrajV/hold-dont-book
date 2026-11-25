@@ -11,10 +11,11 @@
     "dev:shop": "node scripts/dev-server.mjs shop 8788 --db .local/shop.sqlite",
     "dev:desk": "node scripts/dev-server.mjs desk 8789",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
-    "test:unit": "node scripts/sync-holds.mjs && node --test tests/rules.test.mjs tests/api.test.mjs tests/llm.test.mjs tests/model.test.mjs tests/build.test.mjs",
+    "test:unit": "node scripts/sync-holds.mjs && node --test tests/rules.test.mjs tests/api.test.mjs tests/llm.test.mjs tests/model.test.mjs tests/build.test.mjs tests/library.test.mjs",
     "test:e2e": "node scripts/sync-holds.mjs && node --test --test-concurrency=1 tests/e2e.test.mjs",
     "sync": "node scripts/sync-holds.mjs",
-    "pretest": "node scripts/sync-holds.mjs"
+    "pretest": "node scripts/sync-holds.mjs",
+    "prove:reuse": "node scripts/prove-reuse.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.1"

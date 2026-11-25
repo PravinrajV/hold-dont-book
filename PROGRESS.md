@@ -62,3 +62,4 @@ No model calls before the 7:30 PM routine. Refusal screen recording: tonight, li
   OWNER_PASSCODE and SESSION_SECRET set as Pages secrets. Deployed a7f92ca: cb539be0.
   Proof: 9 shared browser files have identical sha256 live on shop, live on library, and in holds/. Live API check: TL-S848ET created and declined (labeled deploy check).
   Next: library tests, scripts/prove-reuse.mjs, docs (HOLD-CAPABILITY, ADOPTING, ABUSE-DEMO), README/CONFORMANCE/TEST-REPORT, writeups.
+- 5:24 PM ET: library tests (6 unit, 3 build, 1 e2e) + scripts/prove-reuse.mjs + docs/REUSE-PROOF.md (live hashes match). Full suite 93/93.

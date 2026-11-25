@@ -13,6 +13,7 @@ const json = (p) => JSON.parse(read(p));
 const SITES = [
   { dir: "shop", network: "cobble_chain_holds", front: "front_desk" },
   { dir: "desk", network: "alder_bend_desk", front: "neighbor_desk" },
+  { dir: "library", network: "alder_bend_tool_library", front: "front_desk" },
 ];
 
 for (const site of SITES) {

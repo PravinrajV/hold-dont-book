@@ -13,12 +13,14 @@ import { startSite } from "../scripts/dev-server.mjs";
 import { scriptedAi } from "./helpers/scripted-ai.mjs";
 import { toOpenAiStream } from "../shop/server/llm.js";
 import { openSlots } from "../shop/public/js/hold-rules.js";
+import { openSlots as libraryOpenSlots } from "../library/public/js/hold-rules.js";
 const PARTNER_ORIGINS = JSON.parse(readFileSync(new URL("../shop/public/hold-config.json", import.meta.url), "utf8")).partnerOrigins;
 
 const CHROME = ["/usr/bin/google-chrome", "/opt/google/chrome/chrome"].find(existsSync);
 const SHOP_PORT = 8788;
 const DESK_PORT = 8789;
 const BYOK_PORT = 18790;
+const LIBRARY_PORT = 8792;
 const SLY_SECRET = "demo-customer-token-123"; // what the runtime's UI puts in sly_data
 const BYOK_KEY = "byok-test-key-7Hq2Zp";
 
@@ -26,7 +28,7 @@ if (!PARTNER_ORIGINS.includes(`http://localhost:${DESK_PORT}`)) {
   throw new Error("Run `npm run configure:local` before the browser tests.");
 }
 
-let browser, shop, desk, byok, shopAi, deskAi, byokAi, byokRequests;
+let browser, shop, desk, library, byok, shopAi, deskAi, libraryAi, byokAi, byokRequests;
 
 before(async () => {
   shopAi = scriptedAi();
@@ -34,6 +36,8 @@ before(async () => {
   byokAi = scriptedAi();
   shop = await startSite({ site: "shop", port: SHOP_PORT, host: "127.0.0.1", ai: shopAi });
   desk = await startSite({ site: "desk", port: DESK_PORT, host: "localhost", ai: deskAi });
+  libraryAi = scriptedAi();
+  library = await startSite({ site: "library", port: LIBRARY_PORT, host: "127.0.0.1", ai: libraryAi });
   byokRequests = [];
   byok = http.createServer(async (req, res) => {
     const chunks = [];
@@ -56,12 +60,14 @@ after(async () => {
   await browser?.close();
   await shop?.close();
   await desk?.close();
+  await library?.close();
   await new Promise((r) => (byok ? byok.close(r) : r()));
 });
 
 beforeEach(() => {
   shop.intercept = null;
   desk.intercept = null;
+  library.intercept = null;
 });
 
 function slots(serviceId) {
@@ -139,6 +145,38 @@ test("the shop page works without the assistant: pick, send, see the code", asyn
   await page.fill("#lookup-code", code.toLowerCase());
   await page.click("#lookup-form button");
   await page.waitForFunction(() => /Waiting for the owner/.test(document.querySelector("#lookup-result")?.textContent || ""));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("library: the same hold code, its own config: pick a tool, send, see a TL code; the assistant's dialog says Tool", async () => {
+  const { context, page, errors } = await openPage(`http://127.0.0.1:${LIBRARY_PORT}/`);
+  assert.equal(await page.locator(".service-card").count(), 5);
+  assert.match(await page.textContent("#service-list"), /Table saw session[\s\S]*\$10\.00[\s\S]*minutes with the tool/);
+  await page.selectOption("#hold-service", "sewing_machine");
+  await page.locator("#hold-days button").first().click();
+  const slot = await page.locator("#hold-times input").first().getAttribute("value");
+  await page.locator("#hold-times label").first().click();
+  await page.fill("#hold-name", "Lee Library");
+  await page.fill("#hold-contact", "lee@example.com");
+  await page.click("#hold button[type=submit]");
+  const pageDialog = page.locator("dialog[open]");
+  assert.match(await pageDialog.textContent(), /Tool\s*Heavy-duty sewing machine/);
+  await pageDialog.locator("button", { hasText: "Send" }).first().click();
+  await page.waitForSelector("#hold-receipt:not([hidden]) .code");
+  const code = (await page.textContent("#hold-receipt .code")).trim();
+  assert.match(code, /^TL-[A-Z0-9]{6}$/);
+  const rows = (await library.db.prepare("SELECT * FROM holds").all()).results;
+  assert.deepEqual([rows.at(-1).service_id, rows.at(-1).slot_start], ["sewing_machine", slot]);
+  assert.equal((await holds()).some((h) => h.code === code), false, "the library's holds live in the library's own database");
+  // The assistant runs the same site actions, with the library's words.
+  const saw = libraryOpenSlots("table_saw", new Date(), []);
+  await send(page, `CALL website_request_hold ${JSON.stringify({ serviceId: "table_saw", slotStart: saw[0].times[0].start, expectedPriceCents: 1000, name: "Lee Library", contact: "lee@example.com" })}`);
+  const dialog = page.locator("dialog.assistant-review[open]");
+  await dialog.waitFor();
+  assert.match(await dialog.textContent(), /Tool\s*Table saw session[\s\S]*\$10\.00/);
+  await dialog.locator("button", { hasText: "Don't send" }).click();
+  await waitTurn(page);
   assert.deepEqual(errors, []);
   await context.close();
 });
