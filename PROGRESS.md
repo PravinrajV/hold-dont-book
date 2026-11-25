@@ -63,3 +63,5 @@ No model calls before the 7:30 PM routine. Refusal screen recording: tonight, li
   Proof: 9 shared browser files have identical sha256 live on shop, live on library, and in holds/. Live API check: TL-S848ET created and declined (labeled deploy check).
   Next: library tests, scripts/prove-reuse.mjs, docs (HOLD-CAPABILITY, ADOPTING, ABUSE-DEMO), README/CONFORMANCE/TEST-REPORT, writeups.
 - 5:24 PM ET: library tests (6 unit, 3 build, 1 e2e) + scripts/prove-reuse.mjs + docs/REUSE-PROOF.md (live hashes match). Full suite 93/93.
+- 5:27 PM ET: scripts/abuse-demo.mjs + `npm run demo:abuse` (11/11 ok) + library test that runs it; docs/ABUSE-DEMO.md, HOLD-CAPABILITY.md, ADOPTING.md; README, CONFORMANCE, TEST-REPORT updated. Full suite 94/94 (75 unit, 19 e2e).
+  Outside repo: devpost-writeup.md, youtube-meta.md, video-final/NARRATION-SCRIPT.md (v2, hook "an agent that can ask, but never book"; v1 kept in video-work/).
