@@ -58,3 +58,7 @@ No model calls before the 7:30 PM routine. Refusal screen recording: tonight, li
   Live DB needs holds/server/migrations/0001-contact-key.sql BEFORE deploying this code (adds a column, changes no rows).
 - 5:55 PM ET: step 2+3 done (refusal rules in both front agents, refusal e2e + build + model tests). Full suite 83/83.
 - 6:05 PM ET: live D1 migrated (contact_key column + index; 6 test holds intact). Deployed 405f974: shop 6415184c, desk 0d3bfe25. Verified by hash + headless load, 0 model calls.
+- 6:30 PM ET: library live. Pages project alder-bend-tool-library (free), D1 alder-bend-tool-library (1346786d-...), LLM_DB = shop DB (shared 7,000 cap).
+  OWNER_PASSCODE and SESSION_SECRET set as Pages secrets. Deployed a7f92ca: cb539be0.
+  Proof: 9 shared browser files have identical sha256 live on shop, live on library, and in holds/. Live API check: TL-S848ET created and declined (labeled deploy check).
+  Next: library tests, scripts/prove-reuse.mjs, docs (HOLD-CAPABILITY, ADOPTING, ABUSE-DEMO), README/CONFORMANCE/TEST-REPORT, writeups.
