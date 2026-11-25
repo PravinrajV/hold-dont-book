@@ -6,7 +6,7 @@ Result: **69 tests, 69 passed, 0 failed, 0 skipped.** About 10 seconds.
 
 ## Unit and integration (53, no browser)
 
-- `rules.test.mjs` (8): slot grid, lead time, 14-day window, closed dates, respond-by math, hold-until limits, code format and normalizing (pasted codes with Unicode dashes).
+- `rules.test.mjs` (8): shop time across daylight saving, each broken slot rule gives its own reason, open slots skip closed days and held times, the owner's answer-by time, hold-until limits, lazy expiry with a reason, contact checks, the hours table.
 - `api.test.mjs` (16): the hold API against SQLite through the D1 interface.
   - Valid request stored as `requested` with a code and respond-by time.
   - A pending request blocks nothing; only an approved hold does.
@@ -22,8 +22,8 @@ Result: **69 tests, 69 passed, 0 failed, 0 skipped.** About 10 seconds.
   - Rate limit of 8 requests per address per hour.
   - Personal details wiped 7 days after the slot.
   - A database failure is a 500 that says to check before retrying.
-- `llm.test.mjs` (12): router proxy. Origin allowlist, loopback only when allowed, request shape, content flattening for Workers AI, streaming, daily neuron cap, logs carry no content.
-- `model.test.mjs` (7): page model. Weekday, date and closed-day queries; unknown outcome when the answer was lost (no resend, saved, check finds it) and when nothing arrived; timeout; pasted code with a non-breaking hyphen; owner tools.
+- `llm.test.mjs` (12): the router proxy. Only the two demo origins, plain refusal for others with no model call, loopback only when allowed, streaming with model and max_tokens pinned and no Authorization passed on, tool-call shapes, size limits, the daily neuron cap (and estimated usage), per-address limit, plain errors, the model list, content flattening for Workers AI.
+- `model.test.mjs` (7): the page model behind the site actions. Weekday, date and closed-day queries; a refusal that changes nothing; unknown outcome when the answer was lost (checking reads, never resends), when nothing arrived (safe to send again after checking), and when the server hangs; codes pasted with a non-breaking hyphen; owner tools.
 - `build.test.mjs` (10): the official `build_network.mjs` passes with no warnings for both sites; manifest fields; headers (CORS only on public agent files, exactly one CSP per path); two agents; irreversible writes; bridge callers and schema; desk peers; no secrets and no em dashes in our text.
 
 ## End to end in Chrome (16)
