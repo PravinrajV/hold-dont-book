@@ -1,2 +1,2 @@
-// Written by scripts/configure.mjs (local). The one other site that may ask for a hold.
-export const PARTNER_ORIGINS = ["http://localhost:8789"];
+// Written by scripts/configure.mjs (prod). The one other site that may ask for a hold.
+export const PARTNER_ORIGINS = ["https://alder-bend-desk.pages.dev"];

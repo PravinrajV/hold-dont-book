@@ -20,13 +20,13 @@
     }
   ],
   "llm_router": {
-    "base_url": "http://localhost:8789/llm/v1",
+    "base_url": "https://alder-bend-desk.pages.dev/llm/v1",
     "publisher_funded": true,
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "http://127.0.0.1:8788"
+    "https://cobble-chain-holds.pages.dev"
   ],
   "peer_policy": {
     "mode": "closed",

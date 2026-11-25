@@ -12,8 +12,14 @@ Times are ET.
 - Tests passing: rules (8), api (16), llm (12), model (7), build (10).
 - E2E (tests/e2e.test.mjs): 11+ of 16 passing; owner UI test fixed.
 
+- E2E: 16/16 passing (npm test: 69/69). Fixed CSP for local BYOK routers; configure.mjs no longer touches the sandbox worker CSP.
+- Deployed (Nov 25, ~12:45 AM): https://cobble-chain-holds.pages.dev and https://alder-bend-desk.pages.dev
+  (Cloudflare Pages, D1, Workers AI binding, cap 7000 neurons/day shared).
+- Owner passcode and session secret are Pages secrets, not in this repo.
+- Live smoke passed: assistant hold on shop, two-origin hold window from desk, owner approve/decline, lookup.
+
 ## In progress
-- E2E: BYOK two-origin test (chat empty after Save and start), over-budget, allowed_peers, cycle.
+- Video, writeups, test report. Clean demo rows from D1 after recording.
 
 ## Next
 - Test report, commit, deploy (Pages + D1 via wrangler, Pages Edit token from op), live smoke,

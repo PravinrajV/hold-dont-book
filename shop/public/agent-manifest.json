@@ -21,7 +21,7 @@
     }
   ],
   "llm_router": {
-    "base_url": "http://127.0.0.1:8788/llm/v1",
+    "base_url": "https://cobble-chain-holds.pages.dev/llm/v1",
     "publisher_funded": true,
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"

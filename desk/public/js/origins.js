@@ -1,3 +1,3 @@
-// Written by scripts/configure.mjs (local).
-export const SHOP_ORIGIN = "http://127.0.0.1:8788";
-export const SHOP_NETWORK_URL = "http://127.0.0.1:8788/cobble_chain_holds";
+// Written by scripts/configure.mjs (prod).
+export const SHOP_ORIGIN = "https://cobble-chain-holds.pages.dev";
+export const SHOP_NETWORK_URL = "https://cobble-chain-holds.pages.dev/cobble_chain_holds";

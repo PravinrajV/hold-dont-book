@@ -118,7 +118,8 @@ export async function handleLlm(request, env, now = new Date()) {
     return text("You've used this hour's share of the free assistant. Try again later, add your own key in AI model settings, or use the page directly.", 429, origin, env);
   }
   const spent = await env.DB.prepare("SELECT value FROM counters WHERE key = ?1 AND expires_at > ?2").bind(`llm:neurons:${dayKey(now)}`, now.toISOString()).first();
-  if (spent && spent.value >= LLM_LIMITS.neuronsPerDay) {
+  const dailyCap = Number(env.NEURONS_PER_DAY) > 0 ? Number(env.NEURONS_PER_DAY) : LLM_LIMITS.neuronsPerDay;
+  if (spent && spent.value >= dailyCap) {
     return text("Today's free assistant allowance is used up. Add your own key in AI model settings, or use the page directly. Everything on the page still works.", 429, origin, env);
   }
   const input = { messages: body.messages.map(plainMessage), max_tokens: 900, temperature: 0.2 };
