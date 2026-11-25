@@ -131,3 +131,11 @@ test("reuse: every shared file in every hold site is byte-identical to holds/, a
   const kinds = new Set(tracked.map((f) => f.split("/").pop().replace(/^.*\./, ".")));
   for (const kind of kinds) assert.ok([".gitignore", ".json", ".hocon", ".html", ".css", ".svg", ".toml", "_headers", ".html"].includes(kind) || kind === "_headers", kind);
 });
+
+test("abuse demo: the on-camera script runs every guard against the library's real server code", () => {
+  const out = execFileSync(process.execPath, [new URL("scripts/abuse-demo.mjs", ROOT).pathname], { encoding: "utf8" });
+  assert.match(out, /Every guard held\./);
+  assert.doesNotMatch(out, /BAD/);
+  assert.equal((out.match(/^ {2}ok /gm) || []).length, 11);
+});
+

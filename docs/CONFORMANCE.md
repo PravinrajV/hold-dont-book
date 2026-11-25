@@ -17,8 +17,9 @@ Spec: "Minimum Viable Specification for a Worldwide Agentic Web", Profile 0.3, f
 
 | Check | How it's shown | Test |
 | --- | --- | --- |
+| The same hold capability on a third origin with only its own config | `https://alder-bend-tool-library.pages.dev`, `docs/REUSE-PROOF.md` | `library.test.mjs`, e2e "library", `npm run prove:reuse -- --live` |
 | Two-agent network and manifest from an ordinary HTTPS host | `front_desk` + `holds_desk` on Pages | build, live |
-| Run with the site's default router and model; BYOK path too | `/llm/v1` (Workers AI); AI model settings for a visitor key | e2e "two origins ... on the visitor's own key", "site-funded" |
+| Pluggable inference (Tenet Three): the site's default router and model; BYOK path too | `/llm/v1` (Workers AI); AI model settings for a visitor key | e2e "two origins ... on the visitor's own key", "site-funded" |
 | Internal agent plus a grounded capability through a registered site action | `front_desk` calls `holds_desk`; `website_find_open_times` reads live D1 state | e2e "a read tool answers from live shop state" |
 | After approval, load an exact named network from a second origin and run it in the caller's browser | Desk loads `https://cobble-chain-holds.pages.dev/cobble_chain_holds` after the consent card | e2e "two origins: consent ..." |
 | With a user key active, the second site never receives it and can't change the router | Key only seen at the BYOK router; shop `/llm` never called | e2e "two origins ... visitor's own key" |
@@ -30,5 +31,7 @@ Spec: "Minimum Viable Specification for a Worldwide Agentic Web", Profile 0.3, f
 - Writes (`request_hold`, `decide_hold`) are `irreversible`, so the runtime shows the destination and exact arguments and waits for the person. The model doesn't own confirmation.
 - A timeout after a write starts is reported as an unknown outcome, saved on the page, and never resent. The visitor can check whether it arrived.
 - The server re-checks everything: exact slot and price, overlap (atomic), expiry, origin, owner session, rate limits.
+- The agent can ask, but never book. Asked to book, pay, skip the form or skip confirmation, it says it can't and offers a hold. The instructions say so, and the code enforces it: actions take no field outside their schema, and the server refuses a request with a booking, payment or status field (`api.test.mjs`, `model.test.mjs`, e2e "refusal").
+- Abuse and races: one open request per person per item, per-address and per-day limits, expiry, and approval as one conditional write that declines the other waiting requests in the same transaction (`api.test.mjs`, `docs/ABUSE-DEMO.md`).
 - Consent card before contacting any peer. The desk allows only the shop's exact network URL. The shop's `peer_policy` is closed.
 - No keys, passcodes or private instructions in manifests, network files, prompts or traces (`build.test.mjs` hygiene check).

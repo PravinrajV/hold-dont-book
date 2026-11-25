@@ -15,7 +15,8 @@
     "test:e2e": "node scripts/sync-holds.mjs && node --test --test-concurrency=1 tests/e2e.test.mjs",
     "sync": "node scripts/sync-holds.mjs",
     "pretest": "node scripts/sync-holds.mjs",
-    "prove:reuse": "node scripts/prove-reuse.mjs"
+    "prove:reuse": "node scripts/prove-reuse.mjs",
+    "demo:abuse": "node scripts/sync-holds.mjs && node scripts/abuse-demo.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.1"
