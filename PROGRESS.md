@@ -57,3 +57,4 @@ No model calls before the 7:30 PM routine. Refusal screen recording: tonight, li
   Unit 62/62 (5 new: one-per-person, person race, approve-declines-overlaps, batch rollback, booking fields), e2e 17/17.
   Live DB needs holds/server/migrations/0001-contact-key.sql BEFORE deploying this code (adds a column, changes no rows).
 - 5:55 PM ET: step 2+3 done (refusal rules in both front agents, refusal e2e + build + model tests). Full suite 83/83.
+- 6:05 PM ET: live D1 migrated (contact_key column + index; 6 test holds intact). Deployed 405f974: shop 6415184c, desk 0d3bfe25. Verified by hash + headless load, 0 model calls.
