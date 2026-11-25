@@ -58,5 +58,5 @@ Run Nov 25, 2026, 12:45 AM to 1:00 AM ET against the deployed sites with `@cf/op
 
 ## Known limits
 
-- Live model answers vary run to run. Twice in about ten live tries the model asked a follow-up (a time picker, or a link to the shop) instead of going straight to the hold. The flow still never books and never writes without the confirmation.
+- Live model answers vary run to run. A few times in about ten live tries the model asked a follow-up (a time picker, or a link to the shop) instead of going straight to the hold. The flow still never books and never writes without the confirmation.
 - The site-funded router has a daily cap (7,000 neurons, shared by both sites). When it's used up, the assistant says so and the plain form still works.
