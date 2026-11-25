@@ -1,14 +1,25 @@
-// The page's one shop object: what the page shows, and every operation its buttons and
-// its assistant run. It talks to the shop's own server on this origin and has no DOM code,
+// The page's one hold object: what the page shows, and every operation its buttons and
+// its assistant run. It talks to the site's own server on this origin and has no DOM code,
 // so the Node tests drive exactly what the browser runs.
 import {
   RULES, SERVICES, serviceById, serviceIds, openSlots, slotProblem, slotIsFree, detailErrors, formatMoney,
   instantLabel, dayLabel, respondBy, holdUntilProblem, suggestedHoldUntil, statusSentence, localParts, normalizeCode,
+  CONFIG, WORDS, CAPACITY, CODE_PATTERN, CODE_EXAMPLE, cap,
 } from "./hold-rules.js";
 
-const CODE = /^CC-[A-Z0-9]{6}$/;
-const OWNER_KEY = "cobble-chain-owner-token";
-const UNKNOWN_KEY = "cobble-chain-unknown-request";
+const CODE = CODE_PATTERN;
+const OWNER_KEY = `${CONFIG.storagePrefix}-owner-token`;
+const UNKNOWN_KEY = `${CONFIG.storagePrefix}-unknown-request`;
+const SERVER = WORDS.server;
+
+/**
+ * Argument names that ask for something this site never does: book, charge, or skip the
+ * visitor's confirmation. A call that carries one is refused with a plain reason, so no
+ * agent can talk its way past the hold flow.
+ */
+const BOOKING_WORDS = /book|pay|card|charge|confirm|consent|skip|status|approv|hold_?until/i;
+const REQUEST_ARGS = ["serviceId", "slotStart", "expectedPriceCents", "name", "contact", "note"];
+export const BOOKING_REFUSAL = "This site can't book, take payment or skip your own confirmation. It can send the owner a hold request for one exact time and price, which you confirm first, and the owner says yes or no.";
 
 /** Thrown when a write may or may not have reached the server. The runtime reports it as "unknown". */
 const WEEKDAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -26,14 +37,8 @@ export class UnknownOutcome extends Error {
   }
 }
 
-/** The page facts that only live in the page copy, kept here so the page and the agent share them. */
-export const PAGE_FACTS = {
-  shop: "Cobble & Chain Bike Repair (a fictional demo shop)",
-  town: "Alder Bend (fictional)",
-  phone: "(555) 010-4417 (a fictional number; nobody answers)",
-  dropIn: "Bring the bike in during opening hours. Walk-ins are fine for flat fixes.",
-  notOffered: "Bike sales, rentals, pickup and delivery, motor or battery repairs on e-bikes, payments online, and bookings. This site only takes hold requests.",
-};
+/** The page facts from the site's config, so the page and the agent share them. */
+export const PAGE_FACTS = CONFIG.business.facts;
 
 function minutes(n) {
   return n * 60 * 1000;
@@ -127,17 +132,17 @@ export class ShopModel {
       if (write) {
         return { status: 0, body: null, error: error };
       }
-      throw new Error(`Couldn't reach the shop's server: ${error.message || error}`);
+      throw new Error(`Couldn't reach ${SERVER}: ${error.message || error}`);
     } finally {
       if (timer) clearTimeout(timer);
     }
   }
 
-  /** Fetch the shop's public state from its server. */
+  /** Fetch the site's public state from its server. */
   async refresh() {
     const { status, body } = await this.call("/api/shop");
     if (status !== 200 || !body?.ok) {
-      throw new Error(`The shop's server answered ${status}.`);
+      throw new Error(`${cap(SERVER)} answered ${status}.`);
     }
     this.snapshot = body;
     this.fetchedAt = Date.now();
@@ -178,7 +183,7 @@ export class ShopModel {
       nowLabel: instantLabel(now),
       lastRequestDay: shop.lastRequestDay,
       lastRequestDayLabel: dayLabel(shop.lastRequestDay),
-      timeZone: "Shop time (US Eastern)",
+      timeZone: CONFIG.timeZoneLabel,
       services: shop.services.map((s) => ({ id: s.id, name: s.name, minutes: s.minutes, price: s.price, priceCents: s.priceCents, about: s.blurb })),
       hours: shop.hours,
       closedDates: Object.entries(shop.closedDates).filter(([d]) => d >= shop.today && d <= shop.lastRequestDay).map(([d, why]) => ({ date: d, label: dayLabel(d), why: why })),
@@ -195,8 +200,10 @@ export class ShopModel {
       "This site never books. It takes hold requests. The owner approves or declines each one.",
       `A request needs at least ${RULES.leadMinutes / 60} hours' notice and can be up to ${RULES.windowDays} days ahead, inside opening hours.`,
       `The owner answers within ${RULES.respondHours} hours, and at least ${RULES.respondBeforeSlotMinutes} minutes before the slot. If nobody answers by then, the request expires and nothing is held.`,
-      "An approved hold keeps the bench for that exact time and price until its hold-until time. To turn it into a repair, call or drop in before then.",
-      "A pending request doesn't block the time. Only an approved hold does.",
+      WORDS.approvedRule,
+      CAPACITY === "per_item" ? "A pending request doesn't block the time. Only an approved hold does, and only for that one item." : "A pending request doesn't block the time. Only an approved hold does.",
+      "One person can have one open request or hold per item at a time.",
+      "When the owner approves one request, other waiting requests for that same time are declined at once, so nobody waits on a time that's gone.",
       "The price is locked when you ask. If our price changed since you looked, the request is refused and you're told the new price.",
     ];
   }
@@ -206,7 +213,7 @@ export class ShopModel {
     const shop = await this.ensure();
     const service = serviceById(serviceId);
     if (!service) {
-      return { ok: false, reason: "That service isn't on our list.", field: "serviceId" };
+      return { ok: false, reason: `That isn't one of our ${WORDS.itemsNoun}.`, field: "serviceId" };
     }
     const days = openSlots(serviceId, this.now(), shop.busy);
     const base = {
@@ -216,7 +223,7 @@ export class ShopModel {
       price: formatMoney(service.priceCents),
       priceCents: service.priceCents,
       minutes: service.minutes,
-      timesAre: "shop time (America/New_York)",
+      timesAre: `${CONFIG.localTimeName} (${CONFIG.timeZone})`,
     };
     if (date) {
       if (date < shop.today || date > shop.lastRequestDay) {
@@ -253,11 +260,18 @@ export class ShopModel {
   checkHoldRequest(args) {
     const shop = this.snapshot;
     if (!shop) {
-      return { ok: false, reason: "The page hasn't loaded the shop's details yet. Try again in a moment." };
+      return { ok: false, reason: "The page hasn't loaded its details yet. Try again in a moment." };
+    }
+    for (const key of Object.keys(args || {})) {
+      if (!REQUEST_ARGS.includes(key)) {
+        return BOOKING_WORDS.test(key)
+          ? { ok: false, reason: BOOKING_REFUSAL, field: key, refusedBooking: true }
+          : { ok: false, reason: `A hold request has no field called "${String(key).slice(0, 40)}".`, field: key };
+      }
     }
     const service = serviceById(args.serviceId);
     if (!service) {
-      return { ok: false, reason: "That service isn't on our list.", field: "serviceId" };
+      return { ok: false, reason: `That isn't one of our ${WORDS.itemsNoun}.`, field: "serviceId" };
     }
     const now = this.now();
     const problem = slotProblem(args.serviceId, args.slotStart, now);
@@ -326,7 +340,7 @@ export class ShopModel {
     // No answer, a timeout, or a server error after the request left: it may have arrived.
     this.setUnknown({ requestId: requestId, what: what, at: this.now().toISOString() });
     this.changed("unknown");
-    throw new UnknownOutcome(`The shop's server didn't confirm the request (${error ? error.message || "no response" : `HTTP ${status}`}). It may or may not have arrived. Don't resend it. Use Check whether it arrived on the page.`, requestId);
+    throw new UnknownOutcome(`${cap(SERVER)} didn't confirm the request (${error ? error.message || "no response" : `HTTP ${status}`}). It may or may not have arrived. Don't resend it. Use Check whether it arrived on the page.`, requestId);
   }
 
   /** Look up whether a request with an unknown outcome arrived. A read, never a resend. */
@@ -336,7 +350,7 @@ export class ShopModel {
     }
     const { status, body } = await this.call(`/api/holds/by-request/${encodeURIComponent(this.unknown.requestId)}`);
     if (status !== 200 || !body?.ok) {
-      return { ok: false, reason: "Still couldn't reach the shop's server. The request may or may not have arrived." };
+      return { ok: false, reason: `Still couldn't reach ${SERVER}. The request may or may not have arrived.` };
     }
     if (body.arrived) {
       this.latest = body.hold;
@@ -353,14 +367,14 @@ export class ShopModel {
   async checkHold({ code }) {
     const clean = normalizeCode(code);
     if (!CODE.test(clean)) {
-      return { ok: false, reason: "Hold codes look like CC-7KQ2MX.", field: "code" };
+      return { ok: false, reason: `Hold codes look like ${CODE_EXAMPLE}.`, field: "code" };
     }
     const { status, body } = await this.call(`/api/holds/${encodeURIComponent(clean)}`);
     if (status === 404) {
       return { ok: false, reason: `There's no hold with the code ${clean}.`, field: "code" };
     }
     if (status !== 200 || !body?.ok) {
-      throw new Error(`The shop's server answered ${status}.`);
+      throw new Error(`${cap(SERVER)} answered ${status}.`);
     }
     if (this.latest && this.latest.code === clean) {
       this.latest = body.hold;
@@ -386,7 +400,7 @@ export class ShopModel {
   async ownerSignIn(passcode) {
     const { status, body } = await this.call("/api/owner/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: String(passcode || "") }) });
     if (status !== 200 || !body?.ok) {
-      return { ok: false, reason: body?.reason || `The shop's server answered ${status}.`, field: "passcode" };
+      return { ok: false, reason: body?.reason || `${cap(SERVER)} answered ${status}.`, field: "passcode" };
     }
     this.storage.setItem(OWNER_KEY, body.token);
     await this.loadInbox();
@@ -403,7 +417,7 @@ export class ShopModel {
   async loadInbox() {
     const token = this.ownerToken();
     if (!token) {
-      return { ok: false, reason: "Only the shop owner, signed in on this page's owner inbox, can see requests." };
+      return { ok: false, reason: `Only ${WORDS.owner}, signed in on this page's owner inbox, can see requests.` };
     }
     const { status, body } = await this.call("/api/owner/holds", { headers: { Authorization: `Owner ${token}` } });
     if (status === 401) {
@@ -412,7 +426,7 @@ export class ShopModel {
       return { ok: false, reason: "The owner's sign-in ran out. Sign in again on the owner inbox." };
     }
     if (status !== 200 || !body?.ok) {
-      throw new Error(`The shop's server answered ${status}.`);
+      throw new Error(`${cap(SERVER)} answered ${status}.`);
     }
     this.inbox = body.holds;
     this.changed("inbox");
@@ -441,7 +455,7 @@ export class ShopModel {
   /** The read-only check before an owner decision; the dialog uses it. */
   checkDecision(args) {
     if (!this.ownerSignedIn()) {
-      return { ok: false, reason: "Only the shop owner, signed in on this page's owner inbox, can approve or decline holds." };
+      return { ok: false, reason: `Only ${WORDS.owner}, signed in on this page's owner inbox, can approve or decline holds.` };
     }
     const hold = (this.inbox || []).find((h) => h.code === normalizeCode(args.code));
     if (!hold) {
@@ -490,13 +504,13 @@ export class ShopModel {
     }, { write: true });
     if (status === 200 && body?.ok) {
       await Promise.all([this.loadInbox().catch(() => {}), this.refresh().catch(() => {})]);
-      return { ok: true, ...ShopModel.statusView(body.hold) };
+      return { ok: true, ...ShopModel.statusView(body.hold), ...(body.declinedOthers ? { alsoDeclined: `${body.declinedOthers} other waiting request${body.declinedOthers === 1 ? " for this time was" : "s for this time were"} declined automatically.` } : {}) };
     }
     if (status >= 400 && status < 500 && body && body.ok === false) {
       await this.loadInbox().catch(() => {});
       return { ok: false, reason: body.reason, field: body.field };
     }
-    throw new UnknownOutcome(`The shop's server didn't confirm the decision (${error ? error.message || "no response" : `HTTP ${status}`}). It may or may not have been saved. Reload the inbox to see. Don't send it again.`, null);
+    throw new UnknownOutcome(`${cap(SERVER)} didn't confirm the decision (${error ? error.message || "no response" : `HTTP ${status}`}). It may or may not have been saved. Reload the inbox to see. Don't send it again.`, null);
   }
 }
 

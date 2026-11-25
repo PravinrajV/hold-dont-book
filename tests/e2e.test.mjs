@@ -13,7 +13,7 @@ import { startSite } from "../scripts/dev-server.mjs";
 import { scriptedAi } from "./helpers/scripted-ai.mjs";
 import { toOpenAiStream } from "../shop/server/llm.js";
 import { openSlots } from "../shop/public/js/hold-rules.js";
-import { PARTNER_ORIGINS } from "../shop/public/js/origins.js";
+const PARTNER_ORIGINS = JSON.parse(readFileSync(new URL("../shop/public/hold-config.json", import.meta.url), "utf8")).partnerOrigins;
 
 const CHROME = ["/usr/bin/google-chrome", "/opt/google/chrome/chrome"].find(existsSync);
 const SHOP_PORT = 8788;

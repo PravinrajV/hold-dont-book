@@ -1,23 +1,25 @@
-// The hold request another agent site may ask for. It runs in a window on Cobble & Chain's
+// The hold request another agent site may ask for. It runs in a window on the hold site's
 // own origin that the visitor sees. The window shows exactly what the owner will be asked
 // to hold, takes the visitor's name and contact there, and sends the request to this
-// shop's server. The calling site gets back the hold code and what was asked for, never
+// site's server. The calling site gets back the hold code and what was asked for, never
 // what the visitor typed.
 import { ShopModel, UnknownOutcome } from "../js/shop-model.js";
-import { serviceIds, detailErrors, instantLabel, formatMoney, serviceById, respondBy } from "../js/hold-rules.js";
-import { PARTNER_ORIGINS } from "../js/origins.js";
+import { serviceIds, detailErrors, instantLabel, formatMoney, serviceById, respondBy, CONFIG, WORDS } from "../js/hold-rules.js";
+
+const PARTNER_ORIGINS = CONFIG.partnerOrigins || [];
+const NAME = CONFIG.business.shortName;
 
 export class HoldWindow {
   static FIELDS = [
     { name: "name", label: "Your name", type: "text", autocomplete: "name", maxLength: 80, required: true },
     { name: "contact", label: "Phone or email", type: "text", autocomplete: "email", maxLength: 120, required: true },
-    { name: "note", label: "Anything the mechanic should know (optional)", type: "text", autocomplete: "off", maxLength: 300, required: false },
+    { name: "note", label: `${WORDS.noteLabel} (optional)`, type: "text", autocomplete: "off", maxLength: 300, required: false },
   ];
 
   static definition() {
     return {
       name: "request_hold_from_partner",
-      description: "Ask Cobble & Chain's owner to hold one exact time at the quoted price. It never books. Call website_find_open_times first and pass its slotStart and priceCents unchanged. A window opens on Cobble & Chain's site, where the visitor checks the time and price and types their own name and contact, so never ask for them. Returns the hold code and when the owner answers by, or ok false with the shop's reason, such as the visitor cancelling.",
+      description: `Ask ${NAME}'s owner to hold one exact time at the quoted price. It never books. Call website_find_open_times first and pass its slotStart and priceCents unchanged. A window opens on ${NAME}'s site, where the visitor checks the time and price and types their own name and contact, so never ask for them and never pass them: this action takes no name or contact. Returns the hold code and when the owner answers by, or ok false with the site's reason, such as the visitor cancelling.`,
       effect: "irreversible",
       availability: "bridge",
       callerOrigins: PARTNER_ORIGINS,
@@ -38,7 +40,7 @@ export class HoldWindow {
   }
 
   /**
-   * Check the request with the shop's own rules, then ask the visitor in this window.
+   * Check the request with the site's own rules, then ask the visitor in this window.
    */
   static async start(args, context) {
     const model = new ShopModel();
@@ -55,7 +57,7 @@ export class HoldWindow {
   static showForm(state, resolve, reject) {
     state.resolve = resolve;
     state.reject = reject;
-    document.title = "Cobble & Chain: confirm your hold request";
+    document.title = `${NAME}: confirm your hold request`;
     for (const href of ["../styles.css"]) {
       const sheet = document.createElement("link");
       sheet.rel = "stylesheet";
@@ -64,7 +66,7 @@ export class HoldWindow {
     }
     document.body.className = "hold-window";
     const header = HoldWindow.el("header", "", "site-header");
-    header.append(HoldWindow.el("span", "Cobble & Chain Bike Repair", "brand"), HoldWindow.el("span", "Demo shop. Not a real business.", "demo-tag"));
+    header.append(HoldWindow.el("span", CONFIG.business.name, "brand"), HoldWindow.el("span", CONFIG.business.demoTag, "demo-tag"));
     const main = HoldWindow.el("main", "", "window-main");
     main.append(HoldWindow.intro(state), HoldWindow.summary(state), HoldWindow.form(state, main));
     document.body.append(header, main);
@@ -86,7 +88,7 @@ export class HoldWindow {
     card.setAttribute("aria-label", "What you're asking for");
     const list = document.createElement("dl");
     const rows = [
-      ["Service", `${service.name} (${service.minutes} minutes)`],
+      [WORDS.itemLabel, `${service.name} (${service.minutes} minutes)`],
       ["Time", instantLabel(state.request.slotStart)],
       ["Price", formatMoney(service.priceCents)],
       ["Owner answers by", instantLabel(respondBy(new Date(state.request.slotStart).toISOString(), new Date()))],
@@ -152,7 +154,7 @@ export class HoldWindow {
       const unknown = error instanceof UnknownOutcome;
       main.replaceChildren(HoldWindow.notice(
         "We couldn't confirm it",
-        unknown ? "The request left this window, but the shop's server never answered. It may or may not have arrived. Don't send it again. Reopen Cobble & Chain's page later and check, or tell the assistant to check." : String(error.message || error),
+        unknown ? `The request left this window, but ${WORDS.server} never answered. It may or may not have arrived. Don't send it again. Reopen ${NAME}'s page later and check, or tell the assistant to check.` : String(error.message || error),
       ));
       state.reject(error);
       return;
@@ -165,7 +167,7 @@ export class HoldWindow {
       // A refusal about the time or price can't be fixed in this window.
       if (["slotStart", "expectedPriceCents", "serviceId"].includes(result.field)) {
         state.done = true;
-        main.replaceChildren(HoldWindow.notice("The shop couldn't take this request", `${result.reason} Nothing was sent to the owner. This window closes now.`));
+        main.replaceChildren(HoldWindow.notice(`${NAME} couldn't take this request`, `${result.reason} Nothing was sent to the owner. This window closes now.`));
         state.resolve({ ok: false, reason: result.reason });
       }
       return;
@@ -173,7 +175,7 @@ export class HoldWindow {
     state.done = true;
     const done = HoldWindow.notice("Sent to the owner", `Your hold code is ${result.code}. ${result.meaning} This window closes now. The chat on ${state.caller} has the code too.`);
     main.replaceChildren(done);
-    state.resolve({ ok: true, code: result.code, status: result.status, service: result.service, slot: result.slot, price: result.price, ownerAnswersBy: result.ownerAnswersBy, meaning: result.meaning, note: "Sent. The visitor checked it and typed their details in Cobble & Chain's window, which has now closed." });
+    state.resolve({ ok: true, code: result.code, status: result.status, service: result.service, slot: result.slot, price: result.price, ownerAnswersBy: result.ownerAnswersBy, meaning: result.meaning, note: `Sent. The visitor checked it and typed their details in ${NAME}'s window, which has now closed.` });
   }
 
   static cancel(state, main) {
@@ -182,7 +184,7 @@ export class HoldWindow {
     }
     state.done = true;
     main.replaceChildren(HoldWindow.notice("Not sent", `Nothing was sent to the owner. This window closes now, and the chat on ${state.caller} carries on.`));
-    state.resolve({ ok: false, reason: "The visitor chose not to send it in Cobble & Chain's window. Nothing was sent." });
+    state.resolve({ ok: false, reason: `The visitor chose not to send it in ${NAME}'s window. Nothing was sent.` });
   }
 
   static showErrors(state, errors) {

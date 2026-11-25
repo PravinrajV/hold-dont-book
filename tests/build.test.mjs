@@ -87,7 +87,7 @@ test("shop bridge: reads open to any caller, the write only to the desk and only
   registerActions({ register: (a) => registered.push(a) });
   const byName = Object.fromEntries(registered.map((a) => [a.name, a]));
   assert.deepEqual(Object.keys(byName).sort(), ["check_hold", "find_open_times", "get_shop_state", "request_hold_from_partner"]);
-  const { PARTNER_ORIGINS } = await import("../shop/public/js/origins.js");
+  const PARTNER_ORIGINS = json("shop/public/hold-config.json").partnerOrigins;
   const w = byName.request_hold_from_partner;
   assert.equal(w.effect, "irreversible");
   assert.equal(w.confirmsInWindow, true);

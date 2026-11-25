@@ -19,7 +19,7 @@ test("shop time converts both ways, across daylight saving", () => {
 
 test("a valid slot passes, and each broken rule gives its own reason", () => {
   assert.equal(slotProblem("basic_tune", WED_10, NOW), null);
-  assert.match(slotProblem("tire_swap", WED_10, NOW), /isn't on our list/);
+  assert.match(slotProblem("tire_swap", WED_10, NOW), /isn't one of our services/);
   assert.match(slotProblem("flat_fix", "not a date", NOW), /isn't a valid date/);
   assert.match(slotProblem("flat_fix", zonedToDate("2026-12-06", "10:00").toISOString(), NOW), /closed on Sundays/);
   assert.match(slotProblem("flat_fix", zonedToDate("2026-12-07", "10:00").toISOString(), NOW), /closed on Mondays/);

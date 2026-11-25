@@ -1,52 +1,51 @@
-// Cobble & Chain's catalog, hours and hold rules. The page, the bridge window and the
-// server all import this one module, so a price or a rule lives in exactly one place.
-// Cobble & Chain is a fictional demo shop. The holds people make are real records in the
-// demo database, but nobody will fix a bike.
+// A site's catalog, hours and hold rules, read from its public/hold-config.json. The page,
+// the bridge window and the server all import this one module, so a price or a rule lives
+// in exactly one place: the site's config. This file has no site-specific values.
+import CONFIG from "./hold-config.js";
 
-/** The shop's time zone. Every slot is a local wall-clock time here. */
-export const SHOP_TIME_ZONE = "America/New_York";
+/** The whole site config, for the few modules that need its wording. */
+export { CONFIG };
 
-/** Services, in the order the page lists them. Prices in whole cents. */
-export const SERVICES = [
-  { id: "flat_fix", name: "Flat fix", minutes: 30, priceCents: 2000, blurb: "New tube, tire check, inflated to the right pressure." },
-  { id: "brake_adjust", name: "Brake adjustment", minutes: 30, priceCents: 3500, blurb: "Pads checked, cables or hydraulics adjusted, both wheels." },
-  { id: "basic_tune", name: "Basic tune-up", minutes: 60, priceCents: 8500, blurb: "Gears and brakes adjusted, chain cleaned, bolts checked." },
-  { id: "ebike_check", name: "E-bike safety check", minutes: 60, priceCents: 6000, blurb: "Brakes, torque, wiring and battery mount. No motor repairs." },
-  { id: "full_overhaul", name: "Full overhaul", minutes: 120, priceCents: 21000, blurb: "Strip, clean, regrease and rebuild. Parts are extra and quoted first." },
-];
+/** The site's time zone. Every slot is a local wall-clock time here. */
+export const SHOP_TIME_ZONE = CONFIG.timeZone;
+
+/** Items (services, tools, rooms), in the order the page lists them. Prices in whole cents. */
+export const SERVICES = CONFIG.items;
 
 /** Opening hours by weekday, 0 = Sunday. Null means closed. Times are local. */
-export const HOURS = [
-  null,
-  null,
-  { open: "10:00", close: "18:00" },
-  { open: "10:00", close: "18:00" },
-  { open: "10:00", close: "18:00" },
-  { open: "10:00", close: "18:00" },
-  { open: "09:00", close: "15:00" },
-];
+export const HOURS = CONFIG.hours;
 
-/** Days the shop is shut on top of the weekly hours, with the reason the page shows. */
-export const CLOSED_DATES = {
-  "2026-11-26": "Thanksgiving",
-  "2026-12-24": "Christmas Eve",
-  "2026-12-25": "Christmas Day",
-  "2026-12-31": "New Year's Eve",
-  "2027-01-01": "New Year's Day",
-};
+/** Days the site is shut on top of the weekly hours, with the reason the page shows. */
+export const CLOSED_DATES = CONFIG.closedDates;
+
+/** The site's own words for the parts of a message that differ between sites. */
+export const WORDS = CONFIG.words;
+
+/**
+ * What one approved hold blocks. "one_resource": one bench or one person, so a hold on any
+ * item blocks every overlapping time. "per_item": each item is its own thing to lend, so
+ * a hold blocks only that item.
+ */
+export const CAPACITY = CONFIG.capacity === "per_item" ? "per_item" : "one_resource";
+
+/** Hold codes: the site's prefix, a hyphen, six letters or digits. */
+export const CODE_PREFIX = CONFIG.codePrefix;
+export const CODE_PATTERN = new RegExp(`^${CONFIG.codePrefix}-[A-Z0-9]{6}$`);
+export const CODE_LENGTH = CONFIG.codePrefix.length + 7;
+export const CODE_EXAMPLE = `${CONFIG.codePrefix}-7KQ2MX`;
+
+/** Abuse limits. */
+export const LIMITS = CONFIG.limits;
+
+/** Capitalize the first letter, for site words that start a sentence. */
+export function cap(text) {
+  return text ? text[0].toUpperCase() + text.slice(1) : text;
+}
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** The rules every hold request follows. */
-export const RULES = {
-  slotMinutes: 30,
-  leadMinutes: 120,
-  windowDays: 14,
-  respondHours: 24,
-  respondBeforeSlotMinutes: 60,
-  maxHoldHours: 72,
-  minHoldMinutes: 30,
-};
+export const RULES = CONFIG.rules;
 
 /** Hold statuses. There is deliberately no "booked" status: this site never books. */
 export const STATUSES = ["requested", "approved", "declined", "expired"];
@@ -178,7 +177,10 @@ export function instantLabel(instant) {
  * :return: [{day, hours}]
  */
 export function hoursTable() {
-  const order = [2, 3, 4, 5, 6, 0, 1];
+  // Start the week at the first open day counting from Monday, the way a sign reads.
+  const week = [1, 2, 3, 4, 5, 6, 0];
+  const first = Math.max(0, week.findIndex((d) => HOURS[d]));
+  const order = [...week.slice(first), ...week.slice(0, first)];
   return order.map((weekday) => ({
     day: WEEKDAYS[weekday],
     hours: HOURS[weekday] ? `${clock(HOURS[weekday].open)} to ${clock(HOURS[weekday].close)}` : "Closed",
@@ -223,7 +225,7 @@ export function slotEnd(start, service) {
 export function slotProblem(serviceId, slotStart, now) {
   const service = serviceById(serviceId);
   if (!service) {
-    return "That service isn't on our list.";
+    return `That isn't one of our ${WORDS.itemsNoun}.`;
   }
   const start = new Date(slotStart);
   if (Number.isNaN(start.getTime())) {
@@ -239,7 +241,7 @@ export function slotProblem(serviceId, slotStart, now) {
   }
   const startMin = minutesOf(local.time);
   if (startMin % RULES.slotMinutes !== 0 || start.getUTCSeconds() !== 0 || start.getUTCMilliseconds() !== 0) {
-    return `Times start on the hour or half hour.`;
+    return RULES.slotMinutes === 30 ? "Times start on the hour or half hour." : RULES.slotMinutes === 60 ? "Times start on the hour." : `Times start every ${RULES.slotMinutes} minutes from opening.`;
   }
   if (startMin < minutesOf(hours.open) || startMin + service.minutes > minutesOf(hours.close)) {
     return `A ${service.name.toLowerCase()} takes ${service.minutes} minutes and has to fit between ${clock(hours.open)} and ${clock(hours.close)} that day.`;
@@ -259,14 +261,20 @@ export function slotProblem(serviceId, slotStart, now) {
  *
  * :param serviceId: The service id.
  * :param slotStart: An ISO instant.
- * :param busy: [{start, end}] ISO intervals the bench is held.
- * :return: True when free.
+ * :param busy: [{start, end, serviceId}] ISO intervals that approved holds keep.
+ * :return: True when free. With per-item capacity, only holds on the same item count.
  */
 export function slotIsFree(serviceId, slotStart, busy) {
   const service = serviceById(serviceId);
   const start = new Date(slotStart);
   const end = slotEnd(start, service);
-  return !busy.some((interval) => overlaps(start.getTime(), end.getTime(), new Date(interval.start).getTime(), new Date(interval.end).getTime()));
+  return !busy.some((interval) => (CAPACITY === "one_resource" || interval.serviceId === serviceId)
+    && overlaps(start.getTime(), end.getTime(), new Date(interval.start).getTime(), new Date(interval.end).getTime()));
+}
+
+/** The weekdays the site opens, lower case, Monday first: what a weekday filter accepts. */
+export function openWeekdays() {
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) => HOURS[d]).map((d) => WEEKDAYS[d].toLowerCase());
 }
 
 /**
@@ -324,14 +332,15 @@ export function respondBy(slotStart, now) {
 }
 
 /**
- * The hold-until time the owner's form suggests: 48 hours, or one hour before the slot.
+ * The hold-until time the owner's form suggests: suggestHoldHours (48 by default), or one
+ * hour before the slot.
  *
  * :param slotStart: The slot's ISO start.
  * :param now: The current Date.
  * :return: The ISO suggestion, rounded down to the half hour.
  */
 export function suggestedHoldUntil(slotStart, now) {
-  const latest = Math.min(now.getTime() + 48 * 60 * MINUTE, new Date(slotStart).getTime() - 60 * MINUTE);
+  const latest = Math.min(now.getTime() + (RULES.suggestHoldHours || 48) * 60 * MINUTE, new Date(slotStart).getTime() - 60 * MINUTE);
   const floor = Math.floor(latest / (30 * MINUTE)) * 30 * MINUTE;
   return new Date(Math.max(floor, now.getTime() + RULES.minHoldMinutes * MINUTE)).toISOString();
 }
@@ -390,7 +399,7 @@ export function statusSentence(hold) {
     case "requested":
       return `Waiting for the owner. They answer by ${instantLabel(hold.respondBy)}, or the request expires.`;
     case "approved":
-      return `The owner approved it. The bench is held for you until ${instantLabel(hold.holdUntil)}. Call or drop in before then to turn it into a repair. This site doesn't book.`;
+      return WORDS.approvedStatus.replace("{until}", instantLabel(hold.holdUntil));
     case "declined":
       return hold.declineReason ? `The owner declined: ${hold.declineReason}` : "The owner declined it.";
     case "expired":
@@ -440,6 +449,23 @@ export function detailErrors(details) {
     errors.note = "Keep the note under 300 characters.";
   }
   return errors;
+}
+
+/**
+ * One person's contact in a form that matches however they typed it: an email in lower
+ * case without a +tag, or a phone number's digits. Used to keep one person to one open hold per item.
+ *
+ * :param contact: The contact as typed.
+ * :return: The normalized contact.
+ */
+export function normalizedContact(contact) {
+  const value = String(contact || "").trim();
+  if (!value.includes("@")) {
+    return value.replace(/\D/g, "");
+  }
+  // name+anything@host reaches the same inbox as name@host, so it counts as one person.
+  const at = value.lastIndexOf("@");
+  return `${value.slice(0, at).replace(/\+.*$/, "")}${value.slice(at)}`.toLowerCase();
 }
 
 /**

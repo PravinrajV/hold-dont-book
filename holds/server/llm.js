@@ -3,7 +3,7 @@
 // account's AI binding, so no provider key exists anywhere in this code or the browser.
 // It never reads or forwards a browser Authorization header. A hard daily allowance keeps
 // it inside the free Workers AI tier; past that it says so in plain text.
-import { overLimit } from "./api.js";
+import { overLimit } from "./limits.js";
 
 export const DEFAULT_MODEL = "@cf/openai/gpt-oss-120b";
 export const ALLOWED_MODELS = [DEFAULT_MODEL];
@@ -93,7 +93,7 @@ export async function handleLlm(request, env, now = new Date()) {
     return text("Not found.", 404, origin, env);
   }
   if (!allowedOrigin(origin, env)) {
-    return text("This free assistant router only answers the Cobble & Chain and Alder Bend demo pages.", 403, origin, env);
+    return text("This free assistant router only answers this site's own pages.", 403, origin, env);
   }
   if (!env.AI) {
     return text("The free assistant router isn't connected on this server. Add your own key in AI model settings.", 503, origin, env);
@@ -114,10 +114,12 @@ export async function handleLlm(request, env, now = new Date()) {
   // One model only: the one the network files name. Anything else runs on it too.
   const model = env.LLM_MODEL || DEFAULT_MODEL;
   const ip = request.headers.get("CF-Connecting-IP") || "local";
-  if (await overLimit(env.DB, `llm:ip:${ip}`, LLM_LIMITS.callsPerIpHour, 3600000, now)) {
+  // LLM_DB lets several sites share one counter, so one daily cap covers them all.
+  const db = env.LLM_DB || env.DB;
+  if (await overLimit(db, `llm:ip:${ip}`, LLM_LIMITS.callsPerIpHour, 3600000, now)) {
     return text("You've used this hour's share of the free assistant. Try again later, add your own key in AI model settings, or use the page directly.", 429, origin, env);
   }
-  const spent = await env.DB.prepare("SELECT value FROM counters WHERE key = ?1 AND expires_at > ?2").bind(`llm:neurons:${dayKey(now)}`, now.toISOString()).first();
+  const spent = await db.prepare("SELECT value FROM counters WHERE key = ?1 AND expires_at > ?2").bind(`llm:neurons:${dayKey(now)}`, now.toISOString()).first();
   const dailyCap = Number(env.NEURONS_PER_DAY) > 0 ? Number(env.NEURONS_PER_DAY) : LLM_LIMITS.neuronsPerDay;
   if (spent && spent.value >= dailyCap) {
     return text("Today's free assistant allowance is used up. Add your own key in AI model settings, or use the page directly. Everything on the page still works.", 429, origin, env);
@@ -135,7 +137,7 @@ export async function handleLlm(request, env, now = new Date()) {
   }
   result = withoutComponentTags(result);
   const neurons = neuronsFor(result, raw);
-  await env.DB.prepare(
+  await db.prepare(
     `INSERT INTO counters (key, value, expires_at) VALUES (?1, ?2, ?3)
      ON CONFLICT(key) DO UPDATE SET value = counters.value + ?2`,
   ).bind(`llm:neurons:${dayKey(now)}`, neurons, new Date(Date.parse(`${dayKey(now)}T00:00:00Z`) + 86400000).toISOString()).run();

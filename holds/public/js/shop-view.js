@@ -1,8 +1,10 @@
-// Renders the shop page and wires its own forms to the shop object. The assistant uses the
-// same object, so whatever it does shows up here too.
-import { SERVICES, hoursTable, openSlots, formatMoney, instantLabel, localParts, zonedToDate, statusSentence, suggestedHoldUntil, respondBy } from "./hold-rules.js";
+// Renders the hold page and wires its own forms to the hold object. The assistant uses the
+// same object, so whatever it does shows up here too. Labels come from the site's config.
+import { SERVICES, hoursTable, openSlots, formatMoney, instantLabel, localParts, zonedToDate, statusSentence, suggestedHoldUntil, respondBy, CONFIG, WORDS, cap } from "./hold-rules.js";
 import { UnknownOutcome } from "./shop-model.js";
-import { PARTNER_ORIGINS } from "./origins.js";
+
+const PARTNER_ORIGINS = CONFIG.partnerOrigins || [];
+const ITEM = WORDS.itemLabel;
 
 const STATUS_LABEL = { requested: "Waiting for the owner", approved: "Approved hold", declined: "Declined", expired: "Expired" };
 
@@ -11,7 +13,7 @@ export class ShopView {
     this.model = model;
     this.doc = doc;
     this.$ = (sel) => doc.querySelector(sel);
-    this.choice = { serviceId: SERVICES[2].id, date: null, slotStart: null };
+    this.choice = { serviceId: (SERVICES.find((s) => s.id === CONFIG.defaultItem) || SERVICES[0]).id, date: null, slotStart: null };
   }
 
   async start() {
@@ -24,7 +26,7 @@ export class ShopView {
     try {
       await this.model.refresh();
     } catch (error) {
-      this.$("#hold-status-line").textContent = "We couldn't reach the shop's server, so times can't load right now. Reload in a minute.";
+      this.$("#hold-status-line").textContent = `We couldn't reach ${WORDS.server}, so times can't load right now. Reload in a minute.`;
       console.error(error);
     }
     if (this.model.ownerSignedIn()) {
@@ -85,7 +87,7 @@ export class ShopView {
       const card = this.el("article", "", "service-card");
       const top = this.el("div", "", "service-top");
       top.append(this.el("h3", s.name), this.el("span", formatMoney(s.priceCents), "price"));
-      card.append(top, this.el("p", s.blurb), this.el("p", `${s.minutes} minutes on the bench`, "duration"));
+      card.append(top, this.el("p", s.blurb), this.el("p", `${s.minutes} ${WORDS.durationNote}`, "duration"));
       const ask = this.el("button", "Ask for a hold", "link-button");
       ask.type = "button";
       ask.addEventListener("click", () => {
@@ -110,12 +112,12 @@ export class ShopView {
   renderDays() {
     const shop = this.model.snapshot;
     if (!shop) return;
-    this.$("#today-line").textContent = `Today is ${instantLabel(new Date()).replace(/, \d{1,2}:\d{2}.*$/, "")} in shop time.`;
+    this.$("#today-line").textContent = `Today is ${instantLabel(new Date()).replace(/, \d{1,2}:\d{2}.*$/, "")} in ${CONFIG.localTimeName}.`;
     const all = openSlots(this.choice.serviceId, new Date(), shop.busy);
     const days = this.$("#hold-days");
     days.replaceChildren();
     if (!all.length) {
-      days.append(this.el("p", "No open times in the next two weeks for this repair.", "muted"));
+      days.append(this.el("p", `No open times in the next ${CONFIG.rules.windowDays} days for this ${WORDS.itemNoun}.`, "muted"));
       this.renderTimes([]);
       return;
     }
@@ -199,7 +201,7 @@ export class ShopView {
       const ok = await this.confirm({
         title: "Send this hold request?",
         sentence: "The owner gets this request and approves or declines this exact time and price. It isn't a booking.",
-        details: { Repair: check.service, Time: check.slot, Price: check.price, "Owner answers by": check.answerBy, Name: args.name.trim(), Contact: args.contact.trim() },
+        details: { [ITEM]: check.service, Time: check.slot, Price: check.price, "Owner answers by": check.answerBy, Name: args.name.trim(), Contact: args.contact.trim() },
         confirm: "Send the hold request",
         decline: "Don't send",
       });
@@ -272,7 +274,7 @@ export class ShopView {
     const top = this.el("div", "", "status-top");
     top.append(this.el("span", STATUS_LABEL[h.status] || h.status, "status-pill"), this.el("span", h.code, "code"));
     const dl = this.el("dl");
-    const rows = [["Repair", h.service], ["Time", h.slotLabel], ["Price", h.price]];
+    const rows = [[ITEM, h.service], ["Time", h.slotLabel], ["Price", h.price]];
     if (h.status === "requested") rows.push(["Owner answers by", h.respondByLabel]);
     if (h.status === "approved") rows.push(["Held until", h.holdUntilLabel]);
     for (const [k, v] of rows) dl.append(this.el("dt", k), this.el("dd", v));
@@ -295,7 +297,7 @@ export class ShopView {
         const { body } = await this.model.call(`/api/holds/${encodeURIComponent(r.code)}`);
         out.replaceChildren(this.statusCard(body.hold, `Hold ${r.code}`));
       } catch (error) {
-        out.replaceChildren(this.el("p", "Couldn't reach the shop's server. Try again in a minute.", "field-error"));
+        out.replaceChildren(this.el("p", `Couldn't reach ${WORDS.server}. Try again in a minute.`, "field-error"));
       }
     });
   }
@@ -348,11 +350,11 @@ export class ShopView {
     top.append(this.el("span", h.code, "code"), this.el("span", `Answer by ${h.respondByLabel}`, "deadline"));
     const dl = this.el("dl");
     const via = h.channel === "partner" ? `The assistant on ${new URL(h.callerOrigin).host}` : h.channel === "assistant" ? "This site's assistant" : "This site's form";
-    for (const [k, v] of [["Repair", h.service], ["Time", h.slotLabel], ["Price", h.price], ["From", `${h.customerName} · ${h.customerContact}`], ["Asked through", via], ...(h.note ? [["Note", h.note]] : [])]) {
+    for (const [k, v] of [[ITEM, h.service], ["Time", h.slotLabel], ["Price", h.price], ["From", `${h.customerName} · ${h.customerContact}`], ["Asked through", via], ...(h.note ? [["Note", h.note]] : [])]) {
       dl.append(this.el("dt", k), this.el("dd", v));
     }
     const actions = this.el("div", "", "owner-actions");
-    const untilWrap = this.el("label", "Hold until (shop time)", "until");
+    const untilWrap = this.el("label", `Hold until (${CONFIG.localTimeName})`, "until");
     const until = this.el("input");
     until.type = "datetime-local";
     until.name = "holdUntil";
@@ -399,14 +401,14 @@ export class ShopView {
     const h = check.hold;
     const ok = await this.confirm(args.decision === "approve" ? {
       title: "Approve this hold?",
-      sentence: "The bench is kept for this exact time and price until the hold-until time. It still isn't a booking.",
-      details: { Code: h.code, Repair: h.service, Time: h.slotLabel, Price: h.price, "Held until": check.holdUntilLabel, For: h.customerName },
+      sentence: WORDS.approveSentence,
+      details: { Code: h.code, [ITEM]: h.service, Time: h.slotLabel, Price: h.price, "Held until": check.holdUntilLabel, For: h.customerName },
       confirm: "Approve the hold",
       decline: "Not yet",
     } : {
       title: "Decline this request?",
       sentence: "The visitor sees that you declined, with your reason if you gave one. Nothing is held.",
-      details: { Code: h.code, Repair: h.service, Time: h.slotLabel, Reason: args.reason || "(none)" },
+      details: { Code: h.code, [ITEM]: h.service, Time: h.slotLabel, Reason: args.reason || "(none)" },
       confirm: "Decline the request",
       decline: "Keep it waiting",
     });

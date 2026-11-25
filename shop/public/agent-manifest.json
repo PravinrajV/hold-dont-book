@@ -30,7 +30,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only. Other agent sites may load this network; it calls none."
+    "note": "Local agents and page-local actions only. Other agent sites may load this network. Only https://alder-bend-desk.pages.dev may ask for a hold, in a window on this site. It calls none."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

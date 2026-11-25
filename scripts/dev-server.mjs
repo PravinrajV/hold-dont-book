@@ -10,8 +10,6 @@ import { readFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { TestD1 } from "../tests/helpers/d1.mjs";
-import { handleApi } from "../shop/server/api.js";
-import { handleLlm } from "../shop/server/llm.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TYPES = {
@@ -55,7 +53,8 @@ export function headersFor(rules, pathname) {
 /**
  * Start one site.
  *
- * :param opts: site ("shop" | "desk"), port, host, db (a TestD1), ai, env (extra vars),
+ * :param opts: site (a folder: "shop", "library" or "desk"), port, host, db (a TestD1), ai,
+ *   llmDb (a TestD1 for the model counters, as the LLM_DB binding), env (extra vars),
  *   now (a function returning the server's clock, for expiry tests), onLlm (spy).
  * :return: {server, url, db, close()}.
  */
@@ -64,8 +63,14 @@ export async function startSite(opts) {
   const publicDir = path.join(ROOT, site, "public");
   const rules = parseHeaders(readFileSync(path.join(publicDir, "_headers"), "utf8"));
   const db = opts.db || new TestD1();
+  // A hold site runs its own copy of holds/server, which reads that site's config. A site
+  // without one (the desk) has no /api and runs the shared model router.
+  const serverDir = existsSync(path.join(ROOT, site, "server", "api.js")) ? path.join(ROOT, site, "server") : null;
+  const handleApi = serverDir ? (await import(pathToFileURL(path.join(serverDir, "api.js")).href)).handleApi : null;
+  const { handleLlm } = await import(pathToFileURL(path.join(serverDir || path.join(ROOT, "holds", "server"), "llm.js")).href);
   const env = {
     DB: db,
+    ...(opts.llmDb ? { LLM_DB: opts.llmDb } : {}),
     AI: opts.ai,
     OWNER_PASSCODE: "test-passcode-1234",
     SESSION_SECRET: "test-secret-for-local-runs-only-0123456789",
@@ -92,7 +97,7 @@ export async function startSite(opts) {
         }
       }
       if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/llm/")) {
-        if (site === "desk" && url.pathname.startsWith("/api/")) {
+        if (!handleApi && url.pathname.startsWith("/api/")) {
           res.writeHead(404).end();
           return;
         }
@@ -164,6 +169,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const ai = args.includes("--ai") && args[args.indexOf("--ai") + 1] === "rest"
     ? restAi(process.env.CF_ACCOUNT_ID, process.env.CF_AI_TOKEN) : undefined;
   const host = site === "desk" ? "localhost" : "127.0.0.1";
+  // Each hold site's own tables; the model counters can be shared with --llm-db.
   const started = await startSite({ site, port: Number(port), db, ai, host, env: process.env.OWNER_PASSCODE ? { OWNER_PASSCODE: process.env.OWNER_PASSCODE } : {} });
   console.log(`${site} on ${started.url.replace("127.0.0.1", host)}`);
 }

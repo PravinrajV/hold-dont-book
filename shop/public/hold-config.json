@@ -1,0 +1,151 @@
+{
+  "$comment": "Cobble & Chain's settings for the shared hold capability in holds/. Fictional demo shop. Checked against holds/hold-config.schema.json.",
+  "configVersion": 1,
+  "business": {
+    "name": "Cobble & Chain Bike Repair",
+    "shortName": "Cobble & Chain",
+    "demoTag": "Demo shop. Not a real business.",
+    "facts": {
+      "shop": "Cobble & Chain Bike Repair (a fictional demo shop)",
+      "town": "Alder Bend (fictional)",
+      "phone": "(555) 010-4417 (a fictional number; nobody answers)",
+      "dropIn": "Bring the bike in during opening hours. Walk-ins are fine for flat fixes.",
+      "notOffered": "Bike sales, rentals, pickup and delivery, motor or battery repairs on e-bikes, payments online, and bookings. This site only takes hold requests."
+    }
+  },
+  "timeZone": "America/New_York",
+  "timeZoneLabel": "Shop time (US Eastern)",
+  "localTimeName": "shop time",
+  "capacity": "one_resource",
+  "codePrefix": "CC",
+  "storagePrefix": "cobble-chain",
+  "items": [
+    {
+      "id": "flat_fix",
+      "name": "Flat fix",
+      "minutes": 30,
+      "priceCents": 2000,
+      "blurb": "New tube, tire check, inflated to the right pressure."
+    },
+    {
+      "id": "brake_adjust",
+      "name": "Brake adjustment",
+      "minutes": 30,
+      "priceCents": 3500,
+      "blurb": "Pads checked, cables or hydraulics adjusted, both wheels."
+    },
+    {
+      "id": "basic_tune",
+      "name": "Basic tune-up",
+      "minutes": 60,
+      "priceCents": 8500,
+      "blurb": "Gears and brakes adjusted, chain cleaned, bolts checked."
+    },
+    {
+      "id": "ebike_check",
+      "name": "E-bike safety check",
+      "minutes": 60,
+      "priceCents": 6000,
+      "blurb": "Brakes, torque, wiring and battery mount. No motor repairs."
+    },
+    {
+      "id": "full_overhaul",
+      "name": "Full overhaul",
+      "minutes": 120,
+      "priceCents": 21000,
+      "blurb": "Strip, clean, regrease and rebuild. Parts are extra and quoted first."
+    }
+  ],
+  "defaultItem": "basic_tune",
+  "hours": [
+    null,
+    null,
+    {
+      "open": "10:00",
+      "close": "18:00"
+    },
+    {
+      "open": "10:00",
+      "close": "18:00"
+    },
+    {
+      "open": "10:00",
+      "close": "18:00"
+    },
+    {
+      "open": "10:00",
+      "close": "18:00"
+    },
+    {
+      "open": "09:00",
+      "close": "15:00"
+    }
+  ],
+  "closedDates": {
+    "2026-11-26": "Thanksgiving",
+    "2026-12-24": "Christmas Eve",
+    "2026-12-25": "Christmas Day",
+    "2026-12-31": "New Year's Eve",
+    "2027-01-01": "New Year's Day"
+  },
+  "rules": {
+    "slotMinutes": 30,
+    "leadMinutes": 120,
+    "windowDays": 14,
+    "respondHours": 24,
+    "respondBeforeSlotMinutes": 60,
+    "maxHoldHours": 72,
+    "minHoldMinutes": 30,
+    "suggestHoldHours": 48
+  },
+  "limits": {
+    "holdsPerIpHour": 8,
+    "holdsPerDay": 300,
+    "ownerTriesPerIp15Min": 10,
+    "personalDataDays": 7,
+    "activeHoldsPerPersonPerItem": 1
+  },
+  "words": {
+    "itemLabel": "Repair",
+    "itemNoun": "repair",
+    "itemsNoun": "services",
+    "durationNote": "minutes on the bench",
+    "server": "the shop's server",
+    "owner": "the shop owner",
+    "noteLabel": "Anything the mechanic should know",
+    "noteDescription": "Optional note for the mechanic, such as the bike's problem.",
+    "approvedStatus": "The owner approved it. The bench is held for you until {until}. Call or drop in before then to turn it into a repair. This site doesn't book.",
+    "approvedRule": "An approved hold keeps the bench for that exact time and price until its hold-until time. To turn it into a repair, call or drop in before then.",
+    "approveSentence": "The bench is kept for this exact time and price until the hold-until time. It still isn't a booking.",
+    "decideSentence": "This answers the visitor's request. An approval keeps the bench for this exact time and price until the hold-until time. It still isn't a booking.",
+    "greeting": "Hi, I'm the front desk. I can tell you prices and open bench times, ask the owner to hold a time for you, and check a hold. I can't book anything: the owner says yes or no.",
+    "dayFull": "The demo shop has taken all the requests it can today. Try again tomorrow."
+  },
+  "partnerOrigins": [
+    "https://alder-bend-desk.pages.dev"
+  ],
+  "deploy": {
+    "network": "cobble_chain_holds",
+    "frontMan": "front_desk",
+    "brand": "Cobble & Chain Bike Repair Assistant",
+    "description": "Ask about repairs, prices and open bench times, request a hold the owner approves, and check a hold. This site never books.",
+    "tags": [
+      "agentified-website",
+      "hold-requests",
+      "demo-business"
+    ],
+    "theme": "#1d4d3a",
+    "origins": {
+      "prod": "https://cobble-chain-holds.pages.dev",
+      "local": "http://127.0.0.1:8788"
+    },
+    "partners": {
+      "prod": [
+        "https://alder-bend-desk.pages.dev"
+      ],
+      "local": [
+        "http://localhost:8789"
+      ]
+    }
+  }
+}

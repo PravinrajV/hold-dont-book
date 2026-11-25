@@ -1,4 +1,6 @@
--- Cobble & Chain hold requests. There is no bookings table on purpose.
+-- Hold requests for one hold site. There is no bookings table on purpose.
+-- A new database gets this whole file. An existing one from before contact_key needs
+-- holds/server/migrations/0001-contact-key.sql once.
 CREATE TABLE IF NOT EXISTS holds (
   code TEXT PRIMARY KEY,
   request_id TEXT NOT NULL UNIQUE,
@@ -17,10 +19,12 @@ CREATE TABLE IF NOT EXISTS holds (
   customer_contact TEXT,
   note TEXT,
   channel TEXT NOT NULL,
-  caller_origin TEXT
+  caller_origin TEXT,
+  contact_key TEXT
 );
 CREATE INDEX IF NOT EXISTS holds_slot ON holds (status, slot_start);
 CREATE INDEX IF NOT EXISTS holds_created ON holds (created_at);
+CREATE INDEX IF NOT EXISTS holds_person ON holds (service_id, contact_key, status);
 
 CREATE TABLE IF NOT EXISTS counters (
   key TEXT PRIMARY KEY,

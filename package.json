@@ -2,7 +2,7 @@
   "name": "hold-dont-book",
   "version": "1.0.0",
   "private": true,
-  "description": "Cobble & Chain Bike Repair: an open agentic website where visitors and their agents ask for a hold and the owner approves it. It never books.",
+  "description": "Hold, Don't Book: open agentic websites where visitors and their agents ask for a hold and the owner approves it. They never book.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -11,8 +11,10 @@
     "dev:shop": "node scripts/dev-server.mjs shop 8788 --db .local/shop.sqlite",
     "dev:desk": "node scripts/dev-server.mjs desk 8789",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
-    "test:unit": "node --test tests/rules.test.mjs tests/api.test.mjs tests/llm.test.mjs tests/model.test.mjs tests/build.test.mjs",
-    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.mjs"
+    "test:unit": "node scripts/sync-holds.mjs && node --test tests/rules.test.mjs tests/api.test.mjs tests/llm.test.mjs tests/model.test.mjs tests/build.test.mjs",
+    "test:e2e": "node scripts/sync-holds.mjs && node --test --test-concurrency=1 tests/e2e.test.mjs",
+    "sync": "node scripts/sync-holds.mjs",
+    "pretest": "node scripts/sync-holds.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.1"

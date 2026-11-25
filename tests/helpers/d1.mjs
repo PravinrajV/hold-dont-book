@@ -30,6 +30,10 @@ class Statement {
   }
 
   async run() {
+    return this.runSync();
+  }
+
+  runSync() {
     const info = this.db.prepare(this.sql).run(...this.named());
     return { success: true, meta: { changes: Number(info.changes) } };
   }
@@ -38,7 +42,7 @@ class Statement {
 export class TestD1 {
   constructor(file = ":memory:") {
     this.db = new DatabaseSync(file);
-    this.db.exec(readFileSync(new URL("../../shop/server/schema.sql", import.meta.url), "utf8"));
+    this.db.exec(readFileSync(new URL("../../holds/server/schema.sql", import.meta.url), "utf8"));
     this.failNext = null;
   }
 
@@ -50,8 +54,10 @@ export class TestD1 {
     this.db.exec("BEGIN");
     try {
       const out = [];
+      // Synchronous, so no other request's statements can land inside this transaction,
+      // the way D1 runs a batch. A test's stand-in statement may only have run().
       for (const s of statements) {
-        out.push(await s.run());
+        out.push(s.runSync ? s.runSync() : await s.run());
       }
       this.db.exec("COMMIT");
       return out;

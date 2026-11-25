@@ -41,3 +41,18 @@ Times are ET.
 
 ## Next
 - Live runs (after 7 PM ET), then update TEST-REPORT's live section. Public steps need his OK.
+
+## Upgrades (started Nov 25, 5:10 PM ET; approved by Pravinraj)
+Plan, in order (each step committed):
+1. Extract the hold capability into holds/ (shared code) driven by each site's public/hold-config.json.
+   scripts/sync-holds.mjs copies holds/ into each hold site; copies are byte-identical (hash proof).
+   Capacity modes: "one_resource" (shop bench) and "per_item" (tool library).
+2. Abuse/race: one active hold per item per person, approval + decline of overlapping pending requests in one D1 batch.
+3. Refusal: request_hold refuses book/pay/skip-confirmation fields (model + API); instructions refuse and offer a hold.
+4. Third site library/ (Alder Bend Tool Library): only config, hocon, page, data. Own Pages project + own D1;
+   neuron counter shared with the shop via LLM_DB binding so the 7,000/day cap holds across all sites.
+5. Docs: HOLD-CAPABILITY.md, hold-config.schema.json, ADOPTING.md; README, CONFORMANCE, TEST-REPORT, writeups, script.
+No model calls before the 7:30 PM routine. Refusal screen recording: tonight, live model only.
+- 5:35 PM ET: step 1 done. holds/ is the shared capability; shop keeps only hold-config.json, page, styles, hocon.
+  Unit 62/62 (5 new: one-per-person, person race, approve-declines-overlaps, batch rollback, booking fields), e2e 17/17.
+  Live DB needs holds/server/migrations/0001-contact-key.sql BEFORE deploying this code (adds a column, changes no rows).

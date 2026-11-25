@@ -1,0 +1,17 @@
+# Written by scripts/sync-holds.mjs. These are copies of holds/, so git tracks them once, there.
+/public/bridge/bridge-actions.js
+/public/bridge/hold-window.js
+/public/js/app.js
+/public/js/hold-config.js
+/public/js/hold-rules.js
+/public/js/shop-model.js
+/public/js/shop-view.js
+/public/site-actions.js
+/public/site.js
+/server/api.js
+/server/limits.js
+/server/llm.js
+/server/migrations/0001-contact-key.sql
+/server/schema.sql
+/functions/api/\[\[route\]\].js
+/functions/llm/\[\[route\]\].js

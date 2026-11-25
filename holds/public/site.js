@@ -4,6 +4,7 @@
 // reviewDetails() below uses the page's one shop object, imported by the URL index.html
 // loads it from.
 import { App } from "./js/app.js";
+import { WORDS } from "./js/hold-rules.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -16,7 +17,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "Hi, I'm the front desk. I can tell you prices and open bench times, ask the owner to hold a time for you, and check a hold. I can't book anything: the owner says yes or no.";
+  static GREETING = WORDS.greeting;
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after
@@ -32,7 +33,7 @@ export class AssistantMount {
     },
     "decide_hold": {
       title: "Record this decision?",
-      sentence: "This answers the visitor's request. An approval keeps the bench for this exact time and price until the hold-until time. It still isn't a booking.",
+      sentence: WORDS.decideSentence,
       confirm: "Record the decision",
       decline: "Not yet",
     },
@@ -216,7 +217,7 @@ export class AssistantMount {
         return { refusal: check.reason };
       }
       return {
-        "Repair": check.service,
+        [WORDS.itemLabel]: check.service,
         "Time": check.slot,
         "Price": check.price,
         "Owner answers by": check.answerBy,
@@ -234,7 +235,7 @@ export class AssistantMount {
       const details = {
         "Decision": args.decision === "approve" ? "Approve the hold" : "Decline the request",
         "Code": hold.code,
-        "Repair": hold.service,
+        [WORDS.itemLabel]: hold.service,
         "Time": hold.slotLabel,
         "Price": hold.price,
         "For": hold.customerName,
