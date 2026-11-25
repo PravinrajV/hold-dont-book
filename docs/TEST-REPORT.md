@@ -1,0 +1,62 @@
+# Test report
+
+Run: Wednesday, November 25, 2026, about 1:10 AM ET, on Node 24 and Google Chrome (headless).
+Command: `npm run configure:local && npm test`.
+Result: **69 tests, 69 passed, 0 failed, 0 skipped.** About 10 seconds.
+
+## Unit and integration (53, no browser)
+
+- `rules.test.mjs` (8): slot grid, lead time, 14-day window, closed dates, respond-by math, hold-until limits, code format and normalizing (pasted codes with Unicode dashes).
+- `api.test.mjs` (16): the hold API against SQLite through the D1 interface.
+  - Valid request stored as `requested` with a code and respond-by time.
+  - A pending request blocks nothing; only an approved hold does.
+  - Same request id is idempotent.
+  - Refusals name the field and store nothing.
+  - Writes from another origin refused; reads need no origin.
+  - Plain 404s for unknown codes and paths.
+  - Owner sign-in: wrong passcode, rate limit, expired and forged tokens.
+  - Approve only the exact slot and price; then the time is held for others.
+  - Decline with a reason the visitor sees.
+  - Expired: unanswered requests and ended holds both expire and can't be decided.
+  - Two approvals for overlapping times: only one wins, including an injected race after the checks passed.
+  - Rate limit of 8 requests per address per hour.
+  - Personal details wiped 7 days after the slot.
+  - A database failure is a 500 that says to check before retrying.
+- `llm.test.mjs` (12): router proxy. Origin allowlist, loopback only when allowed, request shape, content flattening for Workers AI, streaming, daily neuron cap, logs carry no content.
+- `model.test.mjs` (7): page model. Weekday, date and closed-day queries; unknown outcome when the answer was lost (no resend, saved, check finds it) and when nothing arrived; timeout; pasted code with a non-breaking hyphen; owner tools.
+- `build.test.mjs` (10): the official `build_network.mjs` passes with no warnings for both sites; manifest fields; headers (CORS only on public agent files, exactly one CSP per path); two agents; irreversible writes; bridge callers and schema; desk peers; no secrets and no em dashes in our text.
+
+## End to end in Chrome (16)
+
+Shop on 127.0.0.1:8788, desk on localhost:8789 (two origins), a mock BYOK router on 18790, and a scripted model so runs are repeatable.
+
+1. The page works without the assistant: pick, send, see the code.
+2. A read tool answers from live shop state.
+3. `request_hold` opens the site's confirmation; confirming stores it.
+4. Declining the confirmation sends nothing and reports cancelled.
+5. A refused request never opens the dialog.
+6. Unknown outcome: reported once, never retried, checkable.
+7. `decide_hold` refused for anyone but the signed-in owner.
+8. Owner UI: sign in, approve with a hold-until time, decline another.
+9. Owner through the assistant: confirmation shows the exact slot and price.
+10. Two origins on the visitor's own key: consent first, shop reads, the shop's hold window, the key only at the BYOK router, no key or private context at the shop, shop router unused.
+11. Declining the consent card contacts nothing.
+12. Site-funded: the peer runs on the desk's router, with no page-only tools.
+13. Over budget: a second call to the same peer is skipped with a visible message.
+14. A peer origin missing from `allowed_peers` is refused.
+15. An invalid peer network is reported and nothing runs.
+16. Cycle: a hop back to the calling network is cut and shown in the downloaded trace.
+
+## Live smoke on production (manual, real model)
+
+Run Nov 25, 2026, 12:45 AM to 1:00 AM ET against the deployed sites with `@cf/openai/gpt-oss-120b`:
+
+- Shop assistant: asked for the 10 AM basic tune-up on Saturday, confirmation dialog, hold code returned.
+- Desk to shop: consent card, then the shop's own window for name and contact, hold code returned to the desk chat.
+- Owner inbox: sign in, approve with hold-until time, decline with a reason, lookup shows each status.
+- Artifacts: CORS on manifest and network JSON, no CORS on `/api`, one CSP per path, `/llm` refuses other origins.
+
+## Known limits
+
+- Live model answers vary run to run. Twice in about ten live tries the model asked a follow-up (a time picker, or a link to the shop) instead of going straight to the hold. The flow still never books and never writes without the confirmation.
+- The site-funded router has a daily cap (7,000 neurons, shared by both sites). When it's used up, the assistant says so and the plain form still works.
