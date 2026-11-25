@@ -1,0 +1,80 @@
+{
+  "brand": "Alder Bend Neighbor Desk",
+  "networks": [
+    {
+      "name": "alder_bend_desk",
+      "front_man": "neighbor_desk",
+      "hocon": "./alder_bend_desk.network.json",
+      "description": "A neighborhood helper on a different site. It can ask Cobble & Chain's own agents about repairs and holds, after you agree.",
+      "tags": [
+        "agentified-website",
+        "caller-site",
+        "demo-business"
+      ],
+      "sample_queries": [
+        "Which places on this desk have their own agent site?",
+        "Ask Cobble & Chain what a flat fix costs and what's open this Saturday.",
+        "Help me ask Cobble & Chain to hold a basic tune-up next Wednesday morning.",
+        "Can you book me a table at the library cafe?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "http://localhost:8789/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "http://127.0.0.1:8788"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only Cobble & Chain, after the visitor agrees on a card, plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "alder_bend_desk",
+    "front_man": "neighbor_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#3b3363"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "alder_bend_desk",
+        "front_man": "neighbor_desk",
+        "aliases": [
+          "alder_bend_desk",
+          "neighbor_desk"
+        ],
+        "url": "alder_bend_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_desk_facts"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+name = "cobble-chain-holds"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+[vars]
+LLM_ALLOWED_ORIGINS = "http://127.0.0.1:8788"
+ALLOW_LOOPBACK = "1"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cobble-chain-holds"
+database_id = "00000000-0000-0000-0000-000000000000"

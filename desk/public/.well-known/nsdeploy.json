@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "alder_bend_desk",
+      "front_man": "neighbor_desk",
+      "aliases": [
+        "alder_bend_desk",
+        "neighbor_desk"
+      ],
+      "url": "alder_bend_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "cobble_chain_holds"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "brand": "Cobble & Chain Bike Repair Assistant",
+  "networks": [
+    {
+      "name": "cobble_chain_holds",
+      "front_man": "front_desk",
+      "hocon": "./cobble_chain_holds.network.json",
+      "description": "Ask about repairs, prices and open bench times, request a hold the owner approves, and check a hold. This site never books.",
+      "tags": [
+        "agentified-website",
+        "hold-requests",
+        "demo-business"
+      ],
+      "sample_queries": [
+        "How much is a basic tune-up, and how long does it take?",
+        "What times are open for a flat fix this Saturday?",
+        "Please ask the owner to hold the first open basic tune-up next week for me.",
+        "What's the status of hold CC-7KQ2MX?",
+        "Can you just book the 10 AM slot and charge my card?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "http://127.0.0.1:8788/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only. Other agent sites may load this network; it calls none."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "cobble_chain_holds",
+    "front_man": "front_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1d4d3a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "cobble_chain_holds",
+        "front_man": "front_desk",
+        "aliases": [
+          "cobble_chain_holds",
+          "front_desk"
+        ],
+        "url": "cobble_chain_holds"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_shop_state",
+      "find_open_times",
+      "request_hold",
+      "check_hold",
+      "get_owner_inbox",
+      "decide_hold",
+      "request_hold_from_partner"
+    ]
+  }
+}

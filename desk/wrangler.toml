@@ -1,0 +1,15 @@
+name = "alder-bend-desk"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+[vars]
+LLM_ALLOWED_ORIGINS = "http://localhost:8789"
+ALLOW_LOOPBACK = "1"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "alder-bend-desk"
+database_id = "00000000-0000-0000-0000-000000000000"

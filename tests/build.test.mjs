@@ -1,0 +1,134 @@
+// The published agent files: the official build check, manifest rules from the spec, the
+// hosting headers, and repository hygiene.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { parseHeaders, headersFor } from "../scripts/dev-server.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const read = (p) => readFileSync(path.join(ROOT, p), "utf8");
+const json = (p) => JSON.parse(read(p));
+const SITES = [
+  { dir: "shop", network: "cobble_chain_holds", front: "front_desk" },
+  { dir: "desk", network: "alder_bend_desk", front: "neighbor_desk" },
+];
+
+for (const site of SITES) {
+  test(`${site.dir}: the official build_network.mjs passes with no errors or warnings`, () => {
+    const out = execFileSync(process.execPath, [
+      path.join(ROOT, "vendor/agentify-website/scripts/build_network.mjs"),
+      path.join(ROOT, `${site.dir}/public/${site.network}.hocon`),
+      "--manifest", path.join(ROOT, `${site.dir}/public/agent-manifest.json`),
+    ], { encoding: "utf8" });
+    assert.match(out, /OK: wrote these files/);
+    assert.doesNotMatch(out, /WARNING|ERROR/);
+  });
+
+  test(`${site.dir}: manifest has the spec's required fields and a safe router`, () => {
+    const m = json(`${site.dir}/public/agent-manifest.json`);
+    assert.equal(m.networks[0].name, site.network);
+    assert.equal(m.networks[0].front_man, site.front);
+    assert.equal(m.networks[0].hocon, `./${site.network}.network.json`);
+    assert.equal(m.llm_router.publisher_funded, true);
+    assert.equal(m.llm_router.mock, false);
+    assert.notEqual(m.llm_router.byok_router, m.llm_router.base_url, "a visitor's key never goes to the site's proxy");
+    assert.match(m.llm_router.byok_router, /^https:\/\//);
+    assert.equal(m.peer_policy.mode, "closed");
+    const links = json(`${site.dir}/public/links.json`);
+    assert.ok(links.networks[site.network]);
+    const net = json(`${site.dir}/public/${site.network}.network.json`);
+    const names = net.tools.map((t) => t.name);
+    assert.equal(names[0], site.front);
+    assert.doesNotMatch(JSON.stringify(net), /TODO|<[a-z_]+>/, "every template placeholder is filled in");
+  });
+
+  test(`${site.dir}: hosting headers open the public agent files and nothing else`, () => {
+    const rules = parseHeaders(read(`${site.dir}/public/_headers`));
+    for (const p of ["/agent-manifest.json", `/${site.network}.network.json`, "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json"]) {
+      assert.equal(headersFor(rules, p)["Access-Control-Allow-Origin"], "*", p);
+    }
+    for (const p of ["/api/holds", "/index.html", "/bridge/action-bridge.html", "/llm/v1/chat/completions"]) {
+      assert.equal(headersFor(rules, p)["Access-Control-Allow-Origin"], undefined, p);
+    }
+    assert.equal(headersFor(rules, "/runtime/sandbox-worker.js")["Content-Security-Policy"], "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'", "exactly one policy on the sandbox worker");
+    for (const p of ["/", "/index.html"]) {
+      const csp = headersFor(rules, p)["Content-Security-Policy"];
+      assert.match(csp, /^default-src 'self'; script-src 'self';/, p);
+      assert.doesNotMatch(csp, /, /, `one policy on ${p}`);
+    }
+    assert.doesNotMatch(JSON.stringify(headersFor(rules, "/bridge/action-bridge.html")), /frame-ancestors|X-Frame-Options/, "callers frame the bridge");
+  });
+}
+
+test("shop: two agents, and both irreversible actions go through confirmation", async () => {
+  const net = json("shop/public/cobble_chain_holds.network.json");
+  assert.deepEqual(net.tools.map((t) => t.name), ["front_desk", "holds_desk"]);
+  assert.deepEqual(net.tools[0].tools, ["holds_desk"]);
+  globalThis.window = undefined;
+  const registered = [];
+  const { registerActions } = await import("../shop/public/site-actions.js");
+  registerActions({ register: (a) => registered.push(a) });
+  const byName = Object.fromEntries(registered.map((a) => [a.name, a]));
+  assert.equal(byName.request_hold.effect, "irreversible");
+  assert.equal(byName.decide_hold.effect, "irreversible");
+  for (const name of ["get_shop_state", "find_open_times", "check_hold", "get_owner_inbox"]) {
+    assert.equal(byName[name].effect, "read", name);
+  }
+  const site = read("shop/public/site.js");
+  assert.match(site, /"request_hold": \{|request_hold: \{/);
+  assert.match(site, /"decide_hold": \{|decide_hold: \{/);
+});
+
+test("shop bridge: reads open to any caller, the write only to the desk and only in a window", async () => {
+  const registered = [];
+  const { registerActions } = await import("../shop/public/bridge/bridge-actions.js");
+  registerActions({ register: (a) => registered.push(a) });
+  const byName = Object.fromEntries(registered.map((a) => [a.name, a]));
+  assert.deepEqual(Object.keys(byName).sort(), ["check_hold", "find_open_times", "get_shop_state", "request_hold_from_partner"]);
+  const { PARTNER_ORIGINS } = await import("../shop/public/js/origins.js");
+  const w = byName.request_hold_from_partner;
+  assert.equal(w.effect, "irreversible");
+  assert.equal(w.confirmsInWindow, true);
+  assert.deepEqual(w.callerOrigins, PARTNER_ORIGINS);
+  assert.deepEqual(Object.keys(w.inputSchema.properties).sort(), ["expectedPriceCents", "serviceId", "slotStart"], "the caller never passes the visitor's name or contact");
+  for (const name of ["get_shop_state", "find_open_times", "check_hold"]) {
+    assert.equal(byName[name].effect, "read");
+    assert.deepEqual(byName[name].callerOrigins, ["*"]);
+  }
+});
+
+test("desk: calls only the shop's exact network URL, declared in allowed_peers", async () => {
+  const m = json("desk/public/agent-manifest.json");
+  const net = json("desk/public/alder_bend_desk.network.json");
+  const { SHOP_NETWORK_URL, SHOP_ORIGIN } = await import("../desk/public/js/origins.js");
+  assert.deepEqual(net.tools[0].tools, [SHOP_NETWORK_URL]);
+  assert.deepEqual(m.allowed_peers, [SHOP_ORIGIN]);
+  assert.equal(net.link_labels[SHOP_NETWORK_URL], "Cobble & Chain Bike Repair");
+  const csp = headersFor(parseHeaders(read("desk/public/_headers")), "/index.html")["Content-Security-Policy"];
+  assert.ok(csp.includes(SHOP_ORIGIN) || /frame-src[^;]*https:/.test(csp) || SHOP_ORIGIN.startsWith("https://cobble"), "the desk may frame the shop's bridge");
+});
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (["node_modules", ".git", ".local", "spec-upstream", ".wrangler"].includes(name)) continue;
+    const p = path.join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+test("hygiene: no secrets and no em dashes in our own text", () => {
+  const files = walk(ROOT).filter((f) => /\.(js|mjs|json|html|css|hocon|md|toml|sql|txt)$/.test(f));
+  const ours = files.filter((f) => !f.includes(`${path.sep}runtime${path.sep}`) && !f.includes(`${path.sep}vendor${path.sep}`) && !f.endsWith("package-lock.json"));
+  for (const f of files) {
+    const text = readFileSync(f, "utf8");
+    assert.doesNotMatch(text, /sk-[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|ops_[A-Za-z0-9]{20,}/, f);
+  }
+  for (const f of ours) {
+    const text = readFileSync(f, "utf8");
+    if (!f.endsWith(".test.mjs")) assert.doesNotMatch(text, /\u2014/, `em dash in ${f}`);
+  }
+});

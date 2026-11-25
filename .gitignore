@@ -1,0 +1,6 @@
+node_modules/
+.local/
+.wrangler/
+*.sqlite
+.dev.vars
+test-results/

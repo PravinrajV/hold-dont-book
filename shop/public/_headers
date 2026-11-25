@@ -1,0 +1,33 @@
+# Public agent artifacts: any origin may read them, without credentials (spec 3.3, 3.4).
+# Business endpoints under /api get no CORS header: they stay on this origin.
+/agent-manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+/cobble_chain_holds.network.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+/cobble_chain_holds.hocon
+  Access-Control-Allow-Origin: *
+/links.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+/agent-mcp.json
+  Access-Control-Allow-Origin: *
+/.well-known/*
+  Access-Control-Allow-Origin: *
+/bridge/*
+  Cache-Control: no-cache
+/js/*
+  Cache-Control: no-cache
+/runtime/sandbox-worker.js
+  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+# The page itself. Kept off /* so it never stacks on the sandbox worker's own policy:
+# Pages joins repeated headers, and two policies would both apply.
+/
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
+/index.html
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'

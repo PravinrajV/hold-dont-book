@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "cobble_chain_holds",
+      "front_man": "front_desk",
+      "aliases": [
+        "cobble_chain_holds",
+        "front_desk"
+      ],
+      "url": "cobble_chain_holds"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
