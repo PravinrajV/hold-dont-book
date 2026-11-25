@@ -9,6 +9,7 @@ import { readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, existsSy
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { configProblems } from "../holds/check-config.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const HOLDS = join(root, "holds");
@@ -46,7 +47,14 @@ function tracked(path) {
 }
 
 let differ = 0;
+let invalid = 0;
 for (const site of holdSites()) {
+  const problems = configProblems(JSON.parse(readFileSync(join(root, site, "public", "hold-config.json"), "utf8")));
+  if (problems.length) {
+    console.error(`${site}/public/hold-config.json has problems, so nothing was copied into ${site}:\n  ${problems.join("\n  ")}`);
+    invalid += 1;
+    continue;
+  }
   const copies = sharedFiles().map(({ src, rel }) => ({ src, dest: join(root, site, rel) }));
   const runtimeTracked = tracked(join(site, "public", "runtime", "index.js"));
   if (!runtimeTracked && join(root, site, "public", "runtime") !== RUNTIME) {
@@ -73,6 +81,7 @@ for (const site of holdSites()) {
     writeFileSync(join(root, site, ".gitignore"), `${ignore.join("\n")}\n`);
   }
 }
+if (invalid) process.exit(1);
 if (check) {
   console.log(differ ? `${differ} copies differ from holds/` : `All hold sites match holds/: ${holdSites().join(", ")}`);
   process.exit(differ ? 1 : 0);

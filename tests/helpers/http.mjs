@@ -1,4 +1,5 @@
-// Calls the shop's handlers directly, the way a Pages Function would.
+// Calls a hold site's handlers directly, the way a Pages Function would. The shop's by
+// default; pass makeEnv({ handleApi }) for another site's copy of holds/server.
 import { TestD1 } from "./d1.mjs";
 import { handleApi } from "../../shop/server/api.js";
 
@@ -22,7 +23,7 @@ export async function call(env, now, method, path, body, headers = {}) {
     init.body = typeof body === "string" ? body : JSON.stringify(body);
     init.headers["Content-Type"] = "application/json";
   }
-  const response = await handleApi(new Request(`${ORIGIN}${path}`, init), env, now);
+  const response = await (env.handleApi || handleApi)(new Request(`${ORIGIN}${path}`, init), env, now);
   const text = await response.text();
   let data = null;
   try {

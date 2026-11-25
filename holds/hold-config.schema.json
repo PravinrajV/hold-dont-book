@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hold-config.schema.json",
+  "title": "Hold capability site config",
+  "description": "What one site writes in public/hold-config.json to run the shared hold capability in holds/. Every value the visitor or an agent sees comes from here.",
+  "type": "object",
+  "required": ["configVersion", "business", "timeZone", "timeZoneLabel", "localTimeName", "capacity", "codePrefix", "storagePrefix", "items", "defaultItem", "hours", "closedDates", "rules", "limits", "words", "partnerOrigins", "deploy"],
+  "additionalProperties": false,
+  "properties": {
+    "$comment": { "type": "string" },
+    "$schema": { "type": "string" },
+    "configVersion": { "type": "integer", "enum": [1], "description": "The config format version. Only 1 exists." },
+    "business": {
+      "type": "object",
+      "required": ["name", "shortName", "demoTag", "facts"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80, "description": "Full name, shown in the hold window header." },
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 60, "description": "Used in sentences, such as \"Ask Cobble & Chain's owner\"." },
+        "demoTag": { "type": "string", "maxLength": 80, "description": "A short label next to the name in the hold window. Say plainly if the business is not real." },
+        "facts": { "type": "object", "description": "Plain facts the agent may repeat: address, phone, what's not offered. Values are strings.", "additionalProperties": { "type": "string", "maxLength": 400 } }
+      }
+    },
+    "timeZone": { "type": "string", "description": "An IANA zone, such as America/New_York. Every slot is a wall-clock time here." },
+    "timeZoneLabel": { "type": "string", "maxLength": 60, "description": "How the page names that zone, such as \"Shop time (US Eastern)\"." },
+    "localTimeName": { "type": "string", "maxLength": 30, "description": "Lower case, used mid-sentence, such as \"shop time\"." },
+    "capacity": { "type": "string", "enum": ["one_resource", "per_item"], "description": "one_resource: one bench or one person, so an approved hold on any item blocks every overlapping time. per_item: each item is lent on its own, so a hold blocks only that item." },
+    "codePrefix": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "Two capital letters. Hold codes look like CC-7KQ2MX." },
+    "storagePrefix": { "type": "string", "pattern": "^[a-z0-9-]{3,40}$", "description": "Prefix for the browser storage keys, so two sites on one origin never mix." },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "description": "What people can ask to hold: services, tools, rooms. Listed in this order.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "minutes", "priceCents", "blurb"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]{2,40}$" },
+          "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+          "minutes": { "type": "integer", "minimum": 5, "maximum": 1440 },
+          "priceCents": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "Whole cents. The visitor's request locks this price." },
+          "blurb": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "defaultItem": { "type": "string", "description": "The id the page's form starts on. Must be one of items." },
+    "hours": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "description": "Opening hours by weekday, index 0 is Sunday. null means closed.",
+      "items": {
+        "type": ["object", "null"],
+        "required": ["open", "close"],
+        "additionalProperties": false,
+        "properties": {
+          "open": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+          "close": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        }
+      }
+    },
+    "closedDates": {
+      "type": "object",
+      "description": "Extra closed days, YYYY-MM-DD to the reason the page shows.",
+      "propertyNames": { "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+      "additionalProperties": { "type": "string", "maxLength": 60 }
+    },
+    "rules": {
+      "type": "object",
+      "required": ["slotMinutes", "leadMinutes", "windowDays", "respondHours", "respondBeforeSlotMinutes", "maxHoldHours", "minHoldMinutes"],
+      "additionalProperties": false,
+      "properties": {
+        "slotMinutes": { "type": "integer", "minimum": 5, "maximum": 240, "description": "Start times come every this many minutes from opening." },
+        "leadMinutes": { "type": "integer", "minimum": 0, "maximum": 10080, "description": "Notice a request needs." },
+        "windowDays": { "type": "integer", "minimum": 1, "maximum": 60, "description": "How far ahead people can ask." },
+        "respondHours": { "type": "integer", "minimum": 1, "maximum": 168, "description": "The owner answers within this long, or the request expires." },
+        "respondBeforeSlotMinutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "And at least this long before the slot." },
+        "maxHoldHours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "minHoldMinutes": { "type": "integer", "minimum": 5, "maximum": 1440 },
+        "suggestHoldHours": { "type": "integer", "minimum": 1, "maximum": 720, "description": "The hold-until time the owner's form suggests. 48 when left out." }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": ["holdsPerIpHour", "holdsPerDay", "ownerTriesPerIp15Min", "personalDataDays", "activeHoldsPerPersonPerItem"],
+      "additionalProperties": false,
+      "properties": {
+        "holdsPerIpHour": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "holdsPerDay": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "ownerTriesPerIp15Min": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "personalDataDays": { "type": "integer", "minimum": 1, "maximum": 90, "description": "Names, contacts and notes are wiped this many days after the slot." },
+        "activeHoldsPerPersonPerItem": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Open requests or holds one contact may have for one item." }
+      }
+    },
+    "words": {
+      "type": "object",
+      "description": "The site's own words for the parts of messages that differ between sites.",
+      "required": ["itemLabel", "itemNoun", "itemsNoun", "durationNote", "server", "owner", "noteLabel", "noteDescription", "approvedStatus", "approvedRule", "approveSentence", "decideSentence", "greeting", "dayFull"],
+      "additionalProperties": false,
+      "properties": {
+        "itemLabel": { "type": "string", "maxLength": 30, "description": "Row label, such as \"Repair\" or \"Tool\"." },
+        "itemNoun": { "type": "string", "maxLength": 30 },
+        "itemsNoun": { "type": "string", "maxLength": 30 },
+        "durationNote": { "type": "string", "maxLength": 40, "description": "After the minutes on each card, such as \"minutes on the bench\"." },
+        "server": { "type": "string", "maxLength": 40, "description": "Lower case, such as \"the shop's server\"." },
+        "owner": { "type": "string", "maxLength": 40, "description": "Who answers the owner inbox, lower case." },
+        "noteLabel": { "type": "string", "maxLength": 60 },
+        "noteDescription": { "type": "string", "maxLength": 160 },
+        "approvedStatus": { "type": "string", "maxLength": 300, "pattern": "\\{until\\}", "description": "What an approved hold means. {until} becomes the hold-until time." },
+        "approvedRule": { "type": "string", "maxLength": 300 },
+        "approveSentence": { "type": "string", "maxLength": 300 },
+        "decideSentence": { "type": "string", "maxLength": 300 },
+        "greeting": { "type": "string", "maxLength": 300 },
+        "dayFull": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "partnerOrigins": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Other agent sites allowed to ask for a hold through this site's own window. scripts/configure.mjs writes it from deploy.partners.",
+      "items": { "type": "string", "pattern": "^(https://[a-z0-9.-]+|http://(localhost|127\\.0\\.0\\.1):[0-9]+)$" }
+    },
+    "deploy": {
+      "type": "object",
+      "required": ["network", "frontMan", "brand", "description", "tags", "theme", "origins", "partners"],
+      "additionalProperties": false,
+      "properties": {
+        "network": { "type": "string", "pattern": "^[a-z0-9_]{3,60}$" },
+        "frontMan": { "type": "string", "pattern": "^[a-z0-9_]{3,60}$" },
+        "brand": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "theme": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "origins": { "type": "object", "required": ["prod", "local"], "additionalProperties": { "type": "string" } },
+        "partners": { "type": "object", "required": ["prod", "local"], "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+      }
+    }
+  }
+}
