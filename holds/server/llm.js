@@ -133,6 +133,11 @@ export async function handleLlm(request, env, now = new Date()) {
     result = await env.AI.run(model, input);
   } catch (error) {
     console.error("workers ai error", error);
+    // Cloudflare's own free allocation can run out before this site's counter does: it covers
+    // the whole account and doesn't reset on the UTC day this counter uses (seen Nov 25, 2026).
+    if (/\b4006\b|daily free allocation/i.test(String(error?.message || error))) {
+      return text("Today's free assistant allowance is used up. Add your own key in AI model settings, or use the page directly. Everything on the page still works.", 429, origin, env);
+    }
     return text("The free assistant router couldn't reach its model just now. Try again in a minute, or add your own key in AI model settings.", 502, origin, env);
   }
   result = withoutComponentTags(result);

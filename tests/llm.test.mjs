@@ -139,6 +139,10 @@ test("model errors and a missing binding are plain-text replies", async () => {
     const failing = await post(env({ run: async () => { throw new Error("boom"); } }), { messages: msgs });
     assert.equal(failing.status, 502);
     assert.match(failing.headers.get("Content-Type"), /text\/plain/);
+    // The account's own Workers AI allocation ran out (live, Nov 25, 2026, 7:28 PM ET): say so plainly, not "couldn't reach".
+    const out = await post(env({ run: async () => { throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage."); } }), { messages: msgs });
+    assert.equal(out.status, 429);
+    assert.match(await out.text(), /Today's free assistant allowance is used up[\s\S]*use the page directly/);
   } finally {
     console.error = quiet;
   }
