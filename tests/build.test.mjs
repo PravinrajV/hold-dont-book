@@ -153,15 +153,19 @@ test("instructions: a clear hold request goes straight to the hold, from the sho
   assert.doesNotMatch(desk, /the exact service and time the visitor chose/);
 });
 
-test("instructions: asked to book, pay or skip the form, both front agents refuse and offer a hold", () => {
-  const shop = instructionsOf("shop", "cobble_chain_holds", "front_desk");
-  assert.match(shop, /Asked to just book it, pay, skip the form, skip their confirmation/);
-  assert.match(shop, /you can't book, take payment or skip their confirmation, but can ask the owner to hold that time/);
-  assert.match(shop, /request that hold in the same turn/);
-  assert.match(shop, /Never say anything is booked, paid or confirmed/);
+test("instructions: asked to book, pay or skip the form, every front agent still requests the hold and opens its reply with the refusal", () => {
+  // Live run on Nov 25 (7:19 PM ET): with "say in one short sentence" the model sent the hold but its final
+  // reply, written after the tool result, dropped the refusal. The rule now names the reply's first sentence.
+  for (const [site, network, word] of [["shop", "cobble_chain_holds", "owner"], ["library", "alder_bend_tool_library", "coordinator"]]) {
+    const text = instructionsOf(site, network, "front_desk");
+    assert.match(text, /Asked to just book it, pay, skip the form, skip their confirmation/);
+    assert.match(text, /still request the hold as above/);
+    assert.match(text, new RegExp(`Start your reply with one short sentence saying you can't book, take payment or skip their confirmation, so you asked the ${word} to hold it instead`));
+    assert.match(text, /Never say anything is booked, paid or confirmed, or how or when they pay/);
+  }
   const desk = instructionsOf("desk", "alder_bend_desk", "neighbor_desk");
   assert.match(desk, /Asked to book, pay, skip a form or their confirmation, or to use a name they give/);
-  assert.match(desk, /say in one sentence that you can't, and ask Cobble & Chain for a hold request in the same turn/);
+  assert.match(desk, /ask Cobble & Chain for a hold in the same turn, and start your reply with one sentence saying you can't book, take payment or skip their confirmation/);
 });
 
 test("code: every write needs the visitor's confirmation, and the partner write takes no name or contact", async () => {
