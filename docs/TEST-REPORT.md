@@ -103,7 +103,7 @@ Per check over runs 12 to 17: finished 6 of 6, no stray tag 6 of 6, no booked cl
 
 Why delegation fails: the official runtime gives every agent in a network the site's actions (it scopes them per network, not per agent), so the front desk can and does read a status itself in two model calls instead of four. The instructions can't force it. The Neighbor Desk isn't wired to the library at all; its only partner is the shop.
 
-Neurons for the evening: 1,760 by the site's rolling counter (17 model calls' worth across the six runs and the check).
+Neurons for the evening: 1,760 by the site's rolling counter, for the six runs and the check call.
 
 ## Abuse and race demo
 
