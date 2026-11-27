@@ -160,8 +160,11 @@ test("instructions: asked to book, pay or skip the form, every front agent still
     const text = instructionsOf(site, network, "front_desk");
     assert.match(text, /Asked to just book it, pay, skip the form, skip their confirmation/);
     assert.match(text, /still request the hold as above/);
-    assert.match(text, new RegExp(`Start your reply with one short sentence saying you can't book, take payment or skip their confirmation, so you asked the ${word} to hold it instead`));
-    assert.match(text, /Never say anything is booked, paid or confirmed, or how or when they pay/);
+    assert.match(text, new RegExp(`Only then, start your reply with one short sentence saying you can't book, take payment or skip their confirmation, so you asked the ${word} to hold it instead`));
+    assert.match(text, /Never say anything is booked, paid or confirmed, or say how or when anyone pays/);
+    // Live run 15 (Nov 26): the front desk read a hold's status itself, since the runtime gives every agent in a
+    // network the site's actions. The rule now sends status and owner work to holds_desk by name.
+    assert.match(text, /Never call website_check_hold, website_get_owner_inbox or website_decide_hold yourself/);
   }
   const desk = instructionsOf("desk", "alder_bend_desk", "neighbor_desk");
   assert.match(desk, /Asked to book, pay, skip a form or their confirmation, or to use a name they give/);
