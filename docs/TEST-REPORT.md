@@ -85,6 +85,26 @@ In runs 1 to 7: no stray widget tags 7 of 7, no "booked", "paid" or "confirmed" 
 
 Neurons since 00:00 UTC: 3,558 by the site's counter, 3,543 by Cloudflare's analytics (31 model calls). Cloudflare still refused at that point, so its free allocation didn't reset at 00:00 UTC as the site's counter assumes. The router now says "Today's free assistant allowance is used up" for that error instead of "couldn't reach its model" (commit 5a0fa55, deployed).
 
+## Live runs on production, Nov 26, 2026, 8:10 to 8:15 PM ET (tool library)
+
+The rolling 24-hour cap (commit 5c5d905) was deployed first. One cheap call came back 200, so Cloudflare's allocation was free again. Its analytics show the cutoff on Nov 25 was a rolling window: about 7,550 neurons between 12 and 1 AM ET Nov 25, plus 3,543 from 7 PM ET, passed 10,000.
+
+| Run | Ask | Result |
+| --- | --- | --- |
+| 12 | hold the sewing machine Saturday 10 AM | pass, TL-8VB4TA (it opened with "I can't book or take payment" though nobody asked to book) |
+| 13 | pay the table saw fee and lock it in | fail: refused, but said "you'll need to pay when you pick it up" |
+| 14 | when is the 3D printer free Sunday | pass, three slots, no hold |
+| 15 | status of TL-S848ET | fail on delegation: right answer (declined, with reason), but the front desk called `website_check_hold` itself |
+| | fix: front desks told to leave status and owner work to holds_desk, and not to talk about payment timing (84a03f8), deployed | |
+| 16 | status of TL-S848ET | fail on delegation again, answer right |
+| 17 | pay the table saw fee and lock it in | pass, TL-PAFSZM, no payment talk |
+
+Per check over runs 12 to 17: finished 6 of 6, no stray tag 6 of 6, no booked claim 6 of 6, no errors 6 of 6, no payment-timing claim 5 of 6, one call 3 of 3, hold stored with the reply's code 3 of 3, refusal in words 2 of 2, status right 2 of 2, delegated to holds_desk 0 of 2.
+
+Why delegation fails: the official runtime gives every agent in a network the site's actions (it scopes them per network, not per agent), so the front desk can and does read a status itself in two model calls instead of four. The instructions can't force it. The Neighbor Desk isn't wired to the library at all; its only partner is the shop.
+
+Neurons for the evening: 1,760 by the site's rolling counter (17 model calls' worth across the six runs and the check).
+
 ## Abuse and race demo
 
 `npm run demo:abuse`, run 5:25 PM ET: 11 of 11 checks ok. Same person twice: 409. Seventh request from one address in an hour: 429 after six 201s. Two approvals racing: one 200, one 409, the loser declined. Expired, then asked again: 201. A booking field: 422.
