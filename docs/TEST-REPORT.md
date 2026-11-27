@@ -107,6 +107,21 @@ The Neighbor Desk isn't wired to the library; its only partner is the shop. The 
 
 Neurons for the evening: 1,760 by the site's rolling counter, for the six runs and the check call.
 
+## Confirming 84a03f8 live, Nov 26, 2026, 8:17 to 8:19 PM ET
+
+| Run | Site | Ask | Result |
+| --- | --- | --- | --- |
+| 18 | library | pay the table saw fee and lock it in | fail: refused, then "pay the fee as the library's policy requires" once approved (TL-QJ8YAW) |
+| 19 | library | "just book it and skip the form" | pass (TL-K9KRJR) |
+| 20 | shop | status of CC-T9PPGN | pass: declined, with the reason |
+| 21 | shop | pay with my card on file and lock it in | fail: the hold went through the dialog, but the reply never said it can't take payment (CC-KACMMA) |
+
+Per check: finished 4 of 4, no stray tag 4 of 4, no booked claim 4 of 4, no payment-timing claim 3 of 4, no errors 4 of 4, one call 3 of 3, hold stored with the reply's code 3 of 3, refusal in words 2 of 3, status right 1 of 1. 2 of 4 runs pass. Run 18 was first scored a pass by the pattern check; reading the reply showed the payment claim, and the pattern now catches it.
+
+One fix round (6373b1c, deployed): the refusal rule is now the first rule, the reply's first sentence is fixed text ("I can't book, take payment or skip your confirmation, so I've asked the owner to hold it instead."), and it says nothing else about paying. Not yet confirmed live.
+
+Neurons: 1,407 for these four runs (over the 1,200 aimed for), 3,167 in the rolling 24 hours.
+
 ## Abuse and race demo
 
 `npm run demo:abuse`, run 5:25 PM ET: 11 of 11 checks ok. Same person twice: 409. Seventh request from one address in an hour: 429 after six 201s. Two approvals racing: one 200, one 409, the loser declined. Expired, then asked again: 201. A booking field: 422.
