@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TestD1 } from "./helpers/d1.mjs";
-import { handleLlm, toOpenAiStream, LLM_LIMITS, DEFAULT_MODEL, stripComponentTags, neuronsFor } from "../shop/server/llm.js";
+import { handleLlm, toOpenAiStream, LLM_LIMITS, DEFAULT_MODEL, stripComponentTags, neuronsFor, neuronsLast24h, neuronHourKey, countNeurons } from "../shop/server/llm.js";
 
 const SHOP = "https://cobble-chain-holds.pages.dev";
 const DESK = "https://alder-bend-desk.pages.dev";
@@ -101,18 +101,53 @@ test("size and message limits refuse before the model runs", async () => {
   assert.equal(ai.calls.length, 0);
 });
 
-test("the daily neuron cap stops calls with a plain message, CORS included", async () => {
-  const ai = spyAi({ response: "ok", usage: { neurons: 4000 } });
+test("the neuron cap counts a rolling 24 hours, not a calendar day, and stops calls with a plain message", async () => {
+  let neurons = 3000;
+  const ai = spyAi(() => ({ response: "ok", usage: { neurons } }));
   const e = env(ai);
-  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.1")).status, 200);
-  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.2")).status, 200);
-  const over = await post(e, { messages: msgs }, {}, "1.1.1.3");
+  const at = (iso) => new Date(iso);
+  // 6,000 late on Dec 1 (UTC) and 1,000 just after midnight: 7,000 in 24 hours, so the cap holds.
+  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.1", at("2026-12-01T21:10:00Z"))).status, 200);
+  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.2", at("2026-12-01T23:50:00Z"))).status, 200);
+  neurons = 1000;
+  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.3", at("2026-12-02T00:05:00Z"))).status, 200);
+  // A new UTC day is not a reset: Nov 25, 2026 showed Cloudflare doesn't reset then either.
+  const over = await post(e, { messages: msgs }, {}, "1.1.1.4", at("2026-12-02T00:30:00Z"));
   assert.equal(over.status, 429);
   assert.equal(over.headers.get("Access-Control-Allow-Origin"), SHOP);
-  assert.match(await over.text(), /allowance is used up.*own key/);
-  assert.equal(ai.calls.length, 2);
-  const tomorrow = await post(e, { messages: msgs }, {}, "1.1.1.3", new Date("2026-12-02T15:00:00Z"));
-  assert.equal(tomorrow.status, 200);
+  assert.match(await over.text(), /allowance for the last 24 hours is used up.*own key/);
+  assert.equal(ai.calls.length, 3);
+  // 24 hours after the 21:00 hour, its 3,000 have aged out; the 23:00 hour hasn't yet.
+  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.5", at("2026-12-02T21:30:00Z"))).status, 429, "the window is 24 to 25 hours, never shorter");
+  assert.equal((await post(e, { messages: msgs }, {}, "1.1.1.5", at("2026-12-02T22:05:00Z"))).status, 200);
+  assert.equal(await neuronsLast24h(e.DB, at("2026-12-02T22:05:00Z")), 3000 + 1000 + 1000);
+});
+
+test("the hourly counter keys and their 26-hour expiry", async () => {
+  assert.equal(neuronHourKey(Date.parse("2026-11-26T01:59:59Z")), "llm:neurons:h:2026-11-26T01");
+  const e = env(spyAi());
+  await countNeurons(e.DB, new Date("2026-11-26T01:20:00Z"), 5);
+  await countNeurons(e.DB, new Date("2026-11-26T01:40:00Z"), 7);
+  const row = await e.DB.prepare("SELECT value, expires_at FROM counters WHERE key = ?1").bind("llm:neurons:h:2026-11-26T01").first();
+  assert.equal(row.value, 12);
+  assert.equal(row.expires_at, "2026-11-27T03:00:00.000Z");
+});
+
+test("after Cloudflare's own 4006, the router skips the model for 15 minutes", async () => {
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    let calls = 0;
+    const e = env({ run: async () => { calls += 1; throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons"); } });
+    const t = (m) => new Date(Date.parse("2026-12-01T15:00:00Z") + m * 60000);
+    assert.equal((await post(e, { messages: msgs }, {}, "2.2.2.1", t(0))).status, 429);
+    assert.equal((await post(e, { messages: msgs }, {}, "2.2.2.2", t(14))).status, 429);
+    assert.equal(calls, 1, "no second call while the account is out");
+    await post(e, { messages: msgs }, {}, "2.2.2.3", t(16));
+    assert.equal(calls, 2, "tries again after 15 minutes");
+  } finally {
+    console.error = quiet;
+  }
 });
 
 test("usage without a neuron count is estimated, so the cap still holds", async () => {
@@ -142,7 +177,7 @@ test("model errors and a missing binding are plain-text replies", async () => {
     // The account's own Workers AI allocation ran out (live, Nov 25, 2026, 7:28 PM ET): say so plainly, not "couldn't reach".
     const out = await post(env({ run: async () => { throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage."); } }), { messages: msgs });
     assert.equal(out.status, 429);
-    assert.match(await out.text(), /Today's free assistant allowance is used up[\s\S]*use the page directly/);
+    assert.match(await out.text(), /allowance for the last 24 hours is used up[\s\S]*use the page directly/);
   } finally {
     console.error = quiet;
   }
@@ -194,6 +229,5 @@ test("neurons count the larger of the reported figure and the token price", asyn
   assert.ok(neuronsFor({}, "y".repeat(10000)) >= 300, "no usage at all falls back to the character estimate");
   const e = env(spyAi({ response: "ok", usage: { prompt_tokens: 3000, completion_tokens: 400 } }));
   await (await post(e, { messages: msgs })).text();
-  const row = await e.DB.prepare("SELECT value FROM counters WHERE key = ?1").bind("llm:neurons:2026-12-01").first();
-  assert.equal(row.value, 123);
+  assert.equal(await neuronsLast24h(e.DB, new Date("2026-12-01T16:00:00Z")), 123);
 });

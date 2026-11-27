@@ -5,10 +5,10 @@ compatibility_date = "2026-11-01"
 [vars]
 LLM_ALLOWED_ORIGINS = "https://alder-bend-tool-library.pages.dev"
 ALLOW_LOOPBACK = "0"
-# The model counters live in the shop's database (LLM_DB below), so this one daily
-# allowance covers all three sites together, under the account's free Workers AI
-# allowance of 10,000 neurons a day.
-NEURONS_PER_DAY = "7000"
+# The model counters live in the shop's database (LLM_DB below), so this one cap
+# covers all three sites together. It counts a rolling 24 hours, under the account's
+# free Workers AI allocation of 10,000 neurons.
+NEURONS_PER_24H = "7000"
 
 [ai]
 binding = "AI"

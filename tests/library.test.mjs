@@ -102,7 +102,7 @@ test("library: one open request per tool per person, and the library's own words
   assert.match(lookup.data.reason, /look like TL-7KQ2MX/);
 });
 
-test("library: model calls count in the shared counter (LLM_DB), so one daily cap covers every site", async () => {
+test("library: model calls count in the shared counter (LLM_DB), so one rolling cap covers every site", async () => {
   const own = new TestD1();
   const shared = new TestD1();
   const ai = { async run() { return { response: "Hi.", usage: { neurons: 40 } }; } };
@@ -119,7 +119,8 @@ test("library: model calls count in the shared counter (LLM_DB), so one daily ca
   assert.equal(ownRow.n, 0, "nothing counted in the library's own database");
   const wrangler = read("library/wrangler.toml");
   assert.match(wrangler, /binding = "LLM_DB"\s+database_name = "cobble-chain-holds"\s+database_id = "f68b4303-e6a7-47c9-bb86-71a5992e4fd7"/);
-  assert.match(wrangler, /NEURONS_PER_DAY = "7000"/);
+  assert.match(wrangler, /NEURONS_PER_24H = "7000"/);
+  for (const site of ["shop", "desk"]) assert.match(read(`${site}/wrangler.toml`), /NEURONS_PER_24H = "7000"/);
 });
 
 test("reuse: every shared file in every hold site is byte-identical to holds/, and git tracks no library code", () => {

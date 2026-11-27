@@ -47,9 +47,9 @@ All on the site's own origin. Writes from another origin are refused. No CORS on
 
 ## Pluggable inference
 
-The agents don't care who runs the model. Each site publishes a default router at `/llm/v1` (an OpenAI-style chat endpoint in front of Workers AI, `@cf/openai/gpt-oss-120b`) that the site pays for, with an origin allowlist, a per-address limit and a daily neuron cap. A visitor can switch to their own key in the runtime's AI model settings; the key stays in their browser and calls go straight to the provider they pick. Spec 0.3 allows both: a default router "operated or funded by the publisher" and optional BYOK (Tenet Three, lines 337 to 349 of the snapshot at `5e06955`).
+The agents don't care who runs the model. Each site publishes a default router at `/llm/v1` (an OpenAI-style chat endpoint in front of Workers AI, `@cf/openai/gpt-oss-120b`) that the site pays for, with an origin allowlist, a per-address limit and a neuron cap over a rolling 24 hours. A visitor can switch to their own key in the runtime's AI model settings; the key stays in their browser and calls go straight to the provider they pick. Spec 0.3 allows both: a default router "operated or funded by the publisher" and optional BYOK (Tenet Three, lines 337 to 349 of the snapshot at `5e06955`).
 
-Several sites can share one daily cap: bind `LLM_DB` to the database that holds the counters. The three demo sites do this, so 7,000 neurons a day covers all of them together.
+Several sites can share one cap: bind `LLM_DB` to the database that holds the counters. The three demo sites do this, so 7,000 neurons in any 24 hours covers all of them together. The count is per UTC hour, summed over the current hour and the 24 before it, because Cloudflare's free allocation of 10,000 neurons doesn't reset at a fixed time. If Cloudflare still says the allocation is used up (error 4006), the router says so and skips the model for 15 minutes.
 
 ## What it doesn't do
 

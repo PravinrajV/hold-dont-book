@@ -1,15 +1,19 @@
 // The site-funded default router (spec section 4, "Default inference"). Visitors can chat
 // without a key. It forwards OpenAI-format chat calls to Cloudflare Workers AI through the
 // account's AI binding, so no provider key exists anywhere in this code or the browser.
-// It never reads or forwards a browser Authorization header. A hard daily allowance keeps
-// it inside the free Workers AI tier; past that it says so in plain text.
+// It never reads or forwards a browser Authorization header. A hard allowance over a rolling
+// 24 hours keeps it inside the free Workers AI tier; past that it says so in plain text.
 import { overLimit } from "./limits.js";
 
 export const DEFAULT_MODEL = "@cf/openai/gpt-oss-120b";
 export const ALLOWED_MODELS = [DEFAULT_MODEL];
 export const LLM_LIMITS = {
   callsPerIpHour: 120,
-  neuronsPerDay: 8000,
+  // Cloudflare's free allocation is 10,000 neurons, and on Nov 25, 2026 it didn't reset at
+  // 00:00 UTC, so the cap counts a rolling window instead of a calendar day.
+  neuronsPer24h: 7000,
+  // After Cloudflare says the allocation is used up (error 4006), skip the model this long.
+  accountOutMinutes: 15,
   maxBodyBytes: 120000,
   maxMessages: 60,
 };
@@ -32,12 +36,38 @@ export function allowedOrigin(origin, env) {
   return env.ALLOW_LOOPBACK === "1" && /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(origin);
 }
 
+const ALLOWANCE_USED_UP = "The free assistant's allowance for the last 24 hours is used up. Add your own key in AI model settings, or use the page directly. Everything on the page still works.";
+
 function text(body, status, origin, env) {
   return new Response(body, { status: status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...corsHeaders(origin, env) } });
 }
 
-function dayKey(now) {
-  return now.toISOString().slice(0, 10);
+const HOUR = 3600000;
+const NEURON_PREFIX = "llm:neurons:h:";
+
+/** The counter key for the UTC hour that contains this time, such as llm:neurons:h:2026-11-26T01. */
+export function neuronHourKey(time) {
+  return `${NEURON_PREFIX}${new Date(time).toISOString().slice(0, 13)}`;
+}
+
+/**
+ * Neurons counted in the last 24 hours. Sums the current hour and the 24 before it, so the
+ * window is between 24 and 25 hours long and never shorter than Cloudflare's.
+ */
+export async function neuronsLast24h(db, now) {
+  const row = await db.prepare(
+    "SELECT COALESCE(SUM(value), 0) AS spent FROM counters WHERE key >= ?1 AND key <= ?2 AND key LIKE 'llm:neurons:h:%'",
+  ).bind(neuronHourKey(now.getTime() - 24 * HOUR), neuronHourKey(now)).first();
+  return Number(row?.spent) || 0;
+}
+
+/** Add one call's neurons to the current hour's counter. Kept 26 hours, then cleared. */
+export async function countNeurons(db, now, neurons) {
+  const hourStart = Math.floor(now.getTime() / HOUR) * HOUR;
+  await db.prepare(
+    `INSERT INTO counters (key, value, expires_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT(key) DO UPDATE SET value = counters.value + ?2`,
+  ).bind(neuronHourKey(now), neurons, new Date(hourStart + 26 * HOUR).toISOString()).run();
 }
 
 /**
@@ -119,10 +149,10 @@ export async function handleLlm(request, env, now = new Date()) {
   if (await overLimit(db, `llm:ip:${ip}`, LLM_LIMITS.callsPerIpHour, 3600000, now)) {
     return text("You've used this hour's share of the free assistant. Try again later, add your own key in AI model settings, or use the page directly.", 429, origin, env);
   }
-  const spent = await db.prepare("SELECT value FROM counters WHERE key = ?1 AND expires_at > ?2").bind(`llm:neurons:${dayKey(now)}`, now.toISOString()).first();
-  const dailyCap = Number(env.NEURONS_PER_DAY) > 0 ? Number(env.NEURONS_PER_DAY) : LLM_LIMITS.neuronsPerDay;
-  if (spent && spent.value >= dailyCap) {
-    return text("Today's free assistant allowance is used up. Add your own key in AI model settings, or use the page directly. Everything on the page still works.", 429, origin, env);
+  const cap = Number(env.NEURONS_PER_24H) > 0 ? Number(env.NEURONS_PER_24H) : LLM_LIMITS.neuronsPer24h;
+  const accountOut = await db.prepare("SELECT 1 AS out FROM counters WHERE key = 'llm:account-out' AND expires_at > ?1").bind(now.toISOString()).first();
+  if (accountOut || (await neuronsLast24h(db, now)) >= cap) {
+    return text(ALLOWANCE_USED_UP, 429, origin, env);
   }
   const input = { messages: body.messages.map(plainMessage), max_tokens: 900, temperature: 0.2 };
   if (Array.isArray(body.tools) && body.tools.length) {
@@ -136,16 +166,17 @@ export async function handleLlm(request, env, now = new Date()) {
     // Cloudflare's own free allocation can run out before this site's counter does: it covers
     // the whole account and doesn't reset on the UTC day this counter uses (seen Nov 25, 2026).
     if (/\b4006\b|daily free allocation/i.test(String(error?.message || error))) {
-      return text("Today's free assistant allowance is used up. Add your own key in AI model settings, or use the page directly. Everything on the page still works.", 429, origin, env);
+      await db.prepare(
+        `INSERT INTO counters (key, value, expires_at) VALUES ('llm:account-out', 1, ?1)
+         ON CONFLICT(key) DO UPDATE SET value = 1, expires_at = ?1`,
+      ).bind(new Date(now.getTime() + LLM_LIMITS.accountOutMinutes * 60000).toISOString()).run();
+      return text(ALLOWANCE_USED_UP, 429, origin, env);
     }
     return text("The free assistant router couldn't reach its model just now. Try again in a minute, or add your own key in AI model settings.", 502, origin, env);
   }
   result = withoutComponentTags(result);
   const neurons = neuronsFor(result, raw);
-  await db.prepare(
-    `INSERT INTO counters (key, value, expires_at) VALUES (?1, ?2, ?3)
-     ON CONFLICT(key) DO UPDATE SET value = counters.value + ?2`,
-  ).bind(`llm:neurons:${dayKey(now)}`, neurons, new Date(Date.parse(`${dayKey(now)}T00:00:00Z`) + 86400000).toISOString()).run();
+  await countNeurons(db, now, neurons);
   console.log(JSON.stringify({ llm: model, neurons: neurons, messages: body.messages.length, tools: input.tools ? input.tools.length : 0 }));
   return new Response(toOpenAiStream(result, model), {
     headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", ...corsHeaders(origin, env) },
