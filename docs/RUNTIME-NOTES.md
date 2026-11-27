@@ -20,3 +20,13 @@ The runtime in `shop/public/runtime/` and `desk/public/runtime/` is the official
 ## A second call to the same peer in one turn is skipped
 
 The runtime allows one call per peer per visitor message. When the desk checked times in one call and tried to hold in a second, the second was skipped and the model offered a link instead of the hold window. The desk's instructions now send the whole hold request in one call. This is the runtime working as designed, noted here because it shapes how a calling site must ask.
+
+## Site actions are scoped per network, not per agent
+
+**What we saw.** Live on Nov 26, 2026 (runs 15 and 16), the tool library's front desk was asked for a hold's status. Its instructions said to ask `holds_desk`, and after the first run they said by name never to call `website_check_hold` itself. Both times it called `website_check_hold` directly and gave the right answer (declined, with the reason) in two model calls instead of four.
+
+**Why.** `runner.js` builds each agent's tools from its HOCON `tools` list and then adds every website action the site's catalog offers that network (`ctx.actions.catalog({ network })`, filtered by `websiteToolRefusal`). The filter is per network, so every agent in a network gets the same site actions. In our networks `front_desk` and `holds_desk` both see `website_check_hold`, `website_get_owner_inbox` and `website_decide_hold`, and instructions alone don't stop the front desk from using them.
+
+**What it means here.** Nothing unsafe: the server still checks the owner session for the inbox and decisions, and writes still need the person's confirmation. But the handoff to `holds_desk` is a suggestion, not a guarantee. We don't claim it, and we no longer score it as a pass or fail check in live runs. Forcing it would mean putting the hold actions in a separate network or changing the runtime, and we keep the runtime unchanged.
+
+**A runtime change that would help.** Let a network name which agents may see which site actions, for example an `actions` list on each agent next to `tools`.

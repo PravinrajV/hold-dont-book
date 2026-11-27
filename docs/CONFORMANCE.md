@@ -20,7 +20,7 @@ Spec: "Minimum Viable Specification for a Worldwide Agentic Web", Profile 0.3, f
 | The same hold capability on a third origin with only its own config | `https://alder-bend-tool-library.pages.dev`, `docs/REUSE-PROOF.md` | `library.test.mjs`, e2e "library", `npm run prove:reuse -- --live` |
 | Two-agent network and manifest from an ordinary HTTPS host | `front_desk` + `holds_desk` on Pages | build, live |
 | Pluggable inference (Tenet Three): the site's default router and model; BYOK path too | `/llm/v1` (Workers AI); AI model settings for a visitor key | e2e "two origins ... on the visitor's own key", "site-funded" |
-| Internal agent plus a grounded capability through a registered site action | `front_desk` calls `holds_desk`; `website_find_open_times` reads live D1 state | e2e "a read tool answers from live shop state" |
+| Internal agent plus a grounded capability through a registered site action | `front_desk` with `holds_desk` as its internal agent (the runtime gives both the site's actions, so live the front desk often reads a status itself; see `docs/RUNTIME-NOTES.md`); `website_find_open_times` reads live D1 state | e2e "a read tool answers from live shop state" |
 | After approval, load an exact named network from a second origin and run it in the caller's browser | Desk loads `https://cobble-chain-holds.pages.dev/cobble_chain_holds` after the consent card | e2e "two origins: consent ..." |
 | With a user key active, the second site never receives it and can't change the router | Key only seen at the BYOK router; shop `/llm` never called | e2e "two origins ... visitor's own key" |
 | Private context absent at the peer unless a field is allowed | `sly_data` never reaches the shop | same test |

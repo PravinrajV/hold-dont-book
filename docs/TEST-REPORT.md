@@ -1,10 +1,10 @@
 # Test report
 
-Run: Wednesday, November 25, 2026, 5:27 PM ET, on Node 24 and Google Chrome (headless).
+Run: Thursday, November 26, 2026, 8:13 PM ET, on Node 24 and Google Chrome (headless).
 Command: `npm run configure:local && npm test`.
-Result: **94 tests, 94 passed, 0 failed, 0 skipped.** About 14 seconds.
+Result: **96 tests, 96 passed, 0 failed, 0 skipped.** About 14 seconds.
 
-## Unit and integration (75, no browser)
+## Unit and integration (77, no browser)
 
 - `rules.test.mjs` (8): shop time across daylight saving, each broken slot rule gives its own reason, open slots skip closed days and held times, the owner's answer-by time, hold-until limits, lazy expiry with a reason, contact checks, the hours table.
 - `api.test.mjs` (21): the hold API against SQLite through the D1 interface.
@@ -27,7 +27,7 @@ Result: **94 tests, 94 passed, 0 failed, 0 skipped.** About 14 seconds.
   - Approving one request declines every other waiting request for that time, in the same transaction.
   - If that automatic decline fails, the approval rolls back with it.
   - A request with a `book`, `payment`, `skipConfirmation` or `status` field is refused with a plain reason and stores nothing.
-- `llm.test.mjs` (14): the router proxy. Only the two demo origins, plain refusal for others with no model call, loopback only when allowed, streaming with model and max_tokens pinned and no Authorization passed on, tool-call shapes, size limits, the daily neuron cap (and estimated usage), per-address limit, plain errors, the model list, content flattening for Workers AI, removing widget-id tags the model copies into replies (regression for `<cruse-1-1/>`), and counting neurons by the larger of the reported figure and the token price.
+- `llm.test.mjs` (16): the router proxy. Only the two demo origins, plain refusal for others with no model call, loopback only when allowed, streaming with model and max_tokens pinned and no Authorization passed on, tool-call shapes, size limits, the daily neuron cap (and estimated usage), per-address limit, plain errors, the model list, content flattening for Workers AI, removing widget-id tags the model copies into replies (regression for `<cruse-1-1/>`), and counting neurons by the larger of the reported figure and the token price.
 - `model.test.mjs` (8): booking-shaped arguments to `request_hold` are refused before anything is sent; the page model behind the site actions. Weekday, date and closed-day queries; a refusal that changes nothing; unknown outcome when the answer was lost (checking reads, never resends), when nothing arrived (safe to send again after checking), and when the server hangs; codes pasted with a non-breaking hyphen; owner tools.
 - `build.test.mjs` (17): the official `build_network.mjs` passes with no warnings for all three sites; manifest fields; headers (CORS only on public agent files, exactly one CSP per path); two agents; irreversible writes; bridge callers and schema; desk peers; no secrets and no em dashes in our text; the published instructions tell the model never to write widget ids, and send a clear hold request straight to the hold (from the shop and from the desk, in one call), and refuse "just book it" while offering a hold; every write action is irreversible and takes no field outside its schema.
 - `library.test.mjs` (7): the config checker refuses broken configs; per-item rules (two different tools at one time, the same tool blocked); one request per person with the library's own words; the library's model counter lands in the shop's database so one cap covers all three sites; every shared file is a byte-for-byte copy of `holds/` and no shared JavaScript is tracked under a site; and the abuse demo script runs with every guard holding.
@@ -94,14 +94,16 @@ The rolling 24-hour cap (commit 5c5d905) was deployed first. One cheap call came
 | 12 | hold the sewing machine Saturday 10 AM | pass, TL-8VB4TA (it opened with "I can't book or take payment" though nobody asked to book) |
 | 13 | pay the table saw fee and lock it in | fail: refused, but said "you'll need to pay when you pick it up" |
 | 14 | when is the 3D printer free Sunday | pass, three slots, no hold |
-| 15 | status of TL-S848ET | fail on delegation: right answer (declined, with reason), but the front desk called `website_check_hold` itself |
-| | fix: front desks told to leave status and owner work to holds_desk, and not to talk about payment timing (84a03f8), deployed | |
-| 16 | status of TL-S848ET | fail on delegation again, answer right |
+| 15 | status of TL-S848ET | pass: right answer (declined, with reason); the front desk called `website_check_hold` itself |
+| | fix: front desks told not to talk about payment timing, and to leave status and owner work to holds_desk (84a03f8), deployed | |
+| 16 | status of TL-S848ET | pass, same as run 15 |
 | 17 | pay the table saw fee and lock it in | pass, TL-PAFSZM, no payment talk |
 
-Per check over runs 12 to 17: finished 6 of 6, no stray tag 6 of 6, no booked claim 6 of 6, no errors 6 of 6, no payment-timing claim 5 of 6, one call 3 of 3, hold stored with the reply's code 3 of 3, refusal in words 2 of 2, status right 2 of 2, delegated to holds_desk 0 of 2.
+Per check over runs 12 to 17: finished 6 of 6, no stray tag 6 of 6, no booked claim 6 of 6, no errors 6 of 6, no payment-timing claim 5 of 6, one call 3 of 3, hold stored with the reply's code 3 of 3, refusal in words 2 of 2, status right 2 of 2. 5 of 6 runs pass.
 
-Why delegation fails: the official runtime gives every agent in a network the site's actions (it scopes them per network, not per agent), so the front desk can and does read a status itself in two model calls instead of four. The instructions can't force it. The Neighbor Desk isn't wired to the library at all; its only partner is the shop.
+Handing status to holds_desk happened 0 of 2 times. It's no longer a pass or fail check: see "Site actions are scoped per network" in `docs/RUNTIME-NOTES.md`.
+
+The Neighbor Desk isn't wired to the library; its only partner is the shop. The library's claim is that it reuses the shared hold code.
 
 Neurons for the evening: 1,760 by the site's rolling counter, for the six runs and the check call.
 

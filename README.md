@@ -29,13 +29,13 @@ The hold code lives in `holds/` and isn't tied to the bike shop. The tool librar
 | `holds/public/site-actions.js` | Site actions the agents call: `get_shop_state`, `find_open_times`, `request_hold`, `check_hold`, `get_owner_inbox`, `decide_hold`. Writes are `irreversible` so the runtime confirms them, and no action takes a field outside its schema. |
 | `holds/server/api.js` | Hold API on Cloudflare Pages Functions and D1. Idempotent requests, exact-match approval, an approval that declines every other waiting request for that time in the same transaction, one open request per person per item, expiry, rate limits, personal data wiped 7 days after the slot, and a plain refusal for any field that tries to book or pay. |
 | `holds/server/llm.js` | The site's published router: an OpenAI-style `/llm/v1/chat/completions` proxy to Workers AI (`@cf/openai/gpt-oss-120b`), with a neuron cap over a rolling 24 hours (7,000, under Cloudflare's 10,000) shared by all three sites and an origin allowlist. |
-| `shop/public/` | Cobble & Chain: `hold-config.json` (one bench, so a hold blocks every service at that time), the two-agent network (`front_desk` front man and `holds_desk`), page and styles. |
+| `shop/public/` | Cobble & Chain: `hold-config.json` (one bench, so a hold blocks every service at that time), the two-agent network (`front_desk` front man and `holds_desk`, which both get the site's actions from the runtime), page and styles. |
 | `shop/public/bridge/` | What the shop shares with other origins: reads for anyone, the hold write only for the desk and only inside the shop's own window. |
 | `shop/public/runtime/` | The official browser runtime from `cognizant-ai-labs/agentic-web` (`skills/agentify-website/runtime`), copied unchanged. |
 | `library/public/` | Alder Bend Tool Library: its own `hold-config.json` (each tool held on its own), network instructions, page and styles. Nothing else. |
 | `desk/public/` | Alder Bend Neighbor Desk, a second site on another origin with a one-agent network whose only partner is the shop's network. |
 | `scripts/` | `configure.mjs` (local or production URLs, manifests, headers, then the official build for every hold site), `sync-holds.mjs`, `dev-server.mjs` (local Pages stand-in on SQLite), `prove-reuse.mjs`, `abuse-demo.mjs`. |
-| `tests/` | 94 tests: rules, API, router, page model, build and conformance checks, the tool library, and 19 end-to-end runs in Chrome. |
+| `tests/` | 96 tests: rules, API, router, page model, build and conformance checks, the tool library, and 19 end-to-end runs in Chrome. |
 | `vendor/agentify-website/` | The official skill (build script and runtime) this repo builds with. |
 
 ## Hold rules
@@ -64,7 +64,7 @@ Needs Node 22 or later (for `node:sqlite`) and Google Chrome for the end-to-end 
 ```sh
 npm install
 npm run configure:local      # local URLs, loopback routers allowed
-npm test                     # all 94 tests (npm run test:unit for the 75 without a browser)
+npm test                     # all 96 tests (npm run test:unit for the 77 without a browser)
 npm run dev:shop             # shop on http://127.0.0.1:8788
 npm run dev:desk             # desk on http://localhost:8789
 node scripts/dev-server.mjs library 8792   # tool library
@@ -93,4 +93,4 @@ npm run configure:prod
 - `docs/ABUSE-DEMO.md`: the on-camera abuse and race demo.
 - `docs/CONFORMANCE.md`: how each part of the spec is met, with where to see it.
 - `docs/TEST-REPORT.md`: what the tests cover and the latest results.
-- `docs/RUNTIME-NOTES.md`: runtime behaviors we found (widget ids copied into replies, one call per peer) and how we handle them.
+- `docs/RUNTIME-NOTES.md`: runtime behaviors we found (widget ids copied into replies, one call per peer, site actions scoped per network rather than per agent) and how we handle them.
