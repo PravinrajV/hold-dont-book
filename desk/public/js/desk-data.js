@@ -3,7 +3,7 @@ import { SHOP_ORIGIN } from "./origins.js";
 
 export const PLACES = [
   { id: "cobble_chain", name: "Cobble & Chain Bike Repair", kind: "Bike repair", agentic: true, link: `${SHOP_ORIGIN}/`, what: "Its own agents answer about repairs, prices and open times, and can send the owner a hold request after you agree." },
-  { id: "library", name: "Alder Bend Library", kind: "Library", agentic: false, link: null, what: "Open Tuesday to Saturday. No agent site yet, so this desk can't ask it anything." },
+  { id: "public_library", name: "Alder Bend Public Library (reading room)", kind: "Public library", agentic: false, link: null, what: "Open Tuesday to Saturday. No agent site yet, so this desk can't ask it anything." },
   { id: "farmers_market", name: "Mill Race Farmers Market", kind: "Market", agentic: false, link: null, what: "Saturdays in the warmer months. No agent site yet." },
 ];
 
