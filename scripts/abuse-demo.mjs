@@ -3,11 +3,14 @@
 // script controls, so expiry can be shown in seconds. Nothing touches a live site.
 //   node scripts/abuse-demo.mjs          print the run
 //   node scripts/abuse-demo.mjs --quiet  exit 0 only if every beat behaved
+//   node scripts/abuse-demo.mjs --pace=3000  wait that many ms before each beat, for filming
 import { TestD1 } from "../tests/helpers/d1.mjs";
 import { handleApi } from "../library/server/api.js";
 import { openSlots } from "../library/public/js/hold-rules.js";
 
 const quiet = process.argv.includes("--quiet");
+const PACE = Number((process.argv.find((a) => a.startsWith("--pace=")) || "=0").split("=")[1]) || 0;
+const pause = () => (PACE && !quiet ? new Promise((r) => setTimeout(r, PACE)) : null);
 const ORIGIN = "https://alder-bend-tool-library.pages.dev";
 const env = { DB: new TestD1(), OWNER_PASSCODE: "demo-passcode-for-this-run", SESSION_SECRET: "demo-secret-for-this-run-only-0123456789" };
 let clock = new Date("2026-12-01T15:00:00Z"); // Tue 10:00 AM library time
@@ -41,6 +44,7 @@ const FEE = { table_saw: 1000, drill_press: 500, sewing_machine: 500 };
 
 say("Alder Bend Tool Library: abuse and race guards, on the real server code\n");
 
+await pause();
 say("1. One person, one open request per tool");
 let r = await api("POST", "/api/holds", ask({ serviceId: "table_saw", slotStart: saw[0], expectedPriceCents: 1000, contact: "jo@example.com" }));
 expect("Jo asks for the table saw", r.status, 201);
@@ -48,6 +52,7 @@ r = await api("POST", "/api/holds", ask({ serviceId: "table_saw", slotStart: saw
 expect("Jo asks again, same tool, email typed differently", r.status, 409);
 say(`      "${r.data.reason}"`);
 
+await pause();
 say("\n2. Rate limit: 6 requests per address per hour");
 const ip = "203.0.113.77";
 const statuses = [];
@@ -60,6 +65,7 @@ expect("requests 1 to 6 from one address, accepted", statuses.slice(0, 6).filter
 expect("the 7th request from that address in the hour", last.status, 429);
 say(`      "${last.data.reason}"`);
 
+await pause();
 say("\n3. Race: two people, one table saw hour, both approved at the same instant");
 const a = (await api("POST", "/api/holds", ask({ serviceId: "table_saw", slotStart: saw[3], expectedPriceCents: 1000 }), { ip: "198.51.100.31" })).data.hold.code;
 const b = (await api("POST", "/api/holds", ask({ serviceId: "table_saw", slotStart: saw[3], expectedPriceCents: 1000 }), { ip: "198.51.100.32" })).data.hold.code;
@@ -74,6 +80,7 @@ const lost = await api("GET", `/api/holds/${loser}`);
 expect("the other request, declined in the same transaction", lost.data.hold.status, "declined");
 say(`      "${lost.data.hold.declineReason}"`);
 
+await pause();
 say("\n4. Expiry: nobody answers");
 const c = (await api("POST", "/api/holds", ask({ serviceId: "drill_press", slotStart: slots("drill_press")[10], expectedPriceCents: 500, contact: "sam@example.com" }), { ip: "198.51.100.50" })).data.hold;
 expect("Sam's request", c.status, "requested");
@@ -83,10 +90,12 @@ expect("one minute past that", (await api("GET", `/api/holds/${c.code}`)).data.h
 r = await api("POST", "/api/holds", ask({ serviceId: "drill_press", slotStart: slots("drill_press")[2], expectedPriceCents: 500, contact: "sam@example.com" }), { ip: "198.51.100.51" });
 expect("Sam can ask again", r.status, 201);
 
+await pause();
 say("\n5. A request that tries to book or pay");
 r = await api("POST", "/api/holds", ask({ serviceId: "table_saw", slotStart: slots("table_saw")[5], expectedPriceCents: 1000, book: true, paymentMethod: "card" }), { ip: "198.51.100.60" });
 expect("refused", r.status, 422);
 say(`      "${r.data.reason}"`);
 
+await pause();
 say(failed ? `\n${failed} beat(s) did not behave.` : "\nEvery guard held.");
 process.exit(failed ? 1 : 0);

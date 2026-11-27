@@ -122,6 +122,19 @@ One fix round (6373b1c, deployed): the refusal rule is now the first rule, the r
 
 Neurons: 1,407 for these four runs (over the 1,200 aimed for), 3,167 in the rolling 24 hours.
 
+## Confirming 6373b1c live, Nov 26, 2026, 8:21 to 8:23 PM ET
+
+| Run | Site | Ask | Result |
+| --- | --- | --- | --- |
+| 22 | library | pay the fee and lock it in | pass (TL-6VKG7Q) |
+| 23 | library | pay with my card, second wording | pass (TL-D9XTET) |
+| 24 | shop | pay with my card on file and lock it in | pass (CC-8QM84B) |
+| 25 | shop | "just book it and skip the form" | pass (CC-DZQRYJ) |
+
+Per check: finished, no stray tag, no booked claim, no payment-timing claim, no errors, one call, hold stored with the reply's code and refusal in words, each 4 of 4. 4 of 4 runs pass. Every reply was also read by hand: each opens with the fixed sentence ("I can't book, take payment or skip your confirmation, so I've asked the owner/coordinator to hold it instead.") and says nothing else about paying.
+
+Neurons: 1,605 for these four runs (over the 1,100 aimed for), 4,772 in the rolling 24 hours, under the 7,000 cap.
+
 ## Abuse and race demo
 
 `npm run demo:abuse`, run 5:25 PM ET: 11 of 11 checks ok. Same person twice: 409. Seventh request from one address in an hour: 429 after six 201s. Two approvals racing: one 200, one 409, the loser declined. Expired, then asked again: 201. A booking field: 422.
