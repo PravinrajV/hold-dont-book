@@ -14,6 +14,7 @@ Built by Pravinraj Vincent, independent developer, for the Open Agentic Web Chal
 - Shop network: https://cobble-chain-holds.pages.dev/cobble_chain_holds.network.json
 - Desk manifest: https://alder-bend-desk.pages.dev/agent-manifest.json
 - Third site (Alder Bend Tool Library, same hold code, its own config): https://alder-bend-tool-library.pages.dev
+- Demo video: the public YouTube link will be posted here (under two minutes).
 
 ## Why
 
