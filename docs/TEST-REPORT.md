@@ -139,6 +139,16 @@ Neurons: 1,605 for these four runs (over the 1,100 aimed for), 4,772 in the roll
 
 `npm run demo:abuse`, run 5:25 PM ET: 11 of 11 checks ok. Same person twice: 409. Seventh request from one address in an hour: 429 after six 201s. Two approvals racing: one 200, one 409, the loser declined. Expired, then asked again: 201. A booking field: 422.
 
+## Live-run test holds removed, Nov 28, 2026, 4:00 PM ET
+
+Deleted 19 live-run test holds from the production D1 databases, after a SELECT of those exact codes and a backup at `../live-runs/deleted-test-holds-2026-11-28.json`. There were no events or audit tables keyed to them. The pre-existing holds were left in place.
+
+Shop (`cobble-chain-holds`): 16 holds before, 6 after. Removed CC-Y739MX, CC-GJRFR2, CC-ZZS85E, CC-9WY5TP, CC-TWTGGD, CC-E8J6M3, CC-6Q74KD, CC-KACMMA, CC-8QM84B, CC-DZQRYJ. Still present: CC-A4FVMN, CC-T9PPGN, CC-3SZQ7T, CC-GP5KNT, CC-5CKTF6, CC-EGBST6.
+
+Tool library (`alder-bend-tool-library`): 10 holds before, 1 after. Removed TL-8VB4TA, TL-3GCBA4, TL-PAFSZM, TL-QJ8YAW, TL-K9KRJR, TL-6VKG7Q, TL-D9XTET, TL-V9BERX, TL-W2J3B4. Still present: TL-S848ET (declined).
+
+Each removed row was a live-run or video-take test (names like "Live check N (Pravinraj)" or "Video take", contacts at `@example.com`). By the time of the cleanup every one had already expired with `no_answer`; none were still `requested`. After the delete, the shop, desk and tool library pages, manifests and `/api/shop` all returned 200, and both hold APIs still listed services, hours and open times (`busy` was empty, since the remaining holds are expired or declined). Lookup of a removed code returns 404; CC-T9PPGN and TL-S848ET still return 200.
+
 ## Known limits
 
 - Before the Nov 25 instruction fix, a few of about ten live tries asked a follow-up (a time picker, or a link to the shop) instead of going straight to the hold. Live runs after the fix: see below once done.
